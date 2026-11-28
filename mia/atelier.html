@@ -44,7 +44,7 @@ footer{text-align:center;padding:18px}footer a{color:var(--accent)}#welcome p{ma
 <div id="timeline"></div>
 </section>
 <section class="edit-panel output">
-<h2>Aperçu et export</h2>
+<h2>Aperçu et export</h2><p>Les exports sont archivés sur cet appareil. <a href="decouverte.html">Ma vidéothèque</a></p>
 <canvas id="screen" width="540" height="960" aria-label="Aperçu de la vidéo verticale"></canvas>
 <div class="actions"><button id="preview">Lire l’aperçu</button><button id="export">Exporter la vidéo</button></div>
 <video id="result" controls playsinline hidden></video>
@@ -54,6 +54,7 @@ footer{text-align:center;padding:18px}footer a{color:var(--accent)}#welcome p{ma
 </main>
 
 
+<script src="vault.js"></script>
 <script>
 const get = id => document.getElementById(id);
 async function askMia(content){const r=await fetch("https://calm-limit-6000.lespotagersduventouxinfluencen.workers.dev/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content}],style:"court"}),signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error("MIA indisponible : "+r.status);const j=await r.json();if(!j.reply)throw Error("Réponse vide");return j.reply;}
@@ -336,8 +337,9 @@ async function play(exporting) {
       download.href = resultUrl;
       download.download = blob.type.startsWith('video/mp4') ? 'tiktakboost.mp4' : 'tiktakboost.webm';
       download.hidden = false;
+      try { await MiaVault.save(blob,'Création MIA '+new Date().toLocaleString('fr-FR')); } catch(e) { report('Vidéo exportée mais archive locale impossible : '+e.message); return; }
     }
-    report(exporting ? 'Vidéo prête à télécharger.' : 'Aperçu terminé.');
+    report(exporting ? 'Vidéo prête à télécharger et enregistrée dans Découverte.' : 'Aperçu terminé.');
   } catch (error) {
     report(error.message);
   } finally {
