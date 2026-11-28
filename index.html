@@ -489,7 +489,7 @@ footer a { color: var(--accent); }
 
 /* =========================================
    TIKTAKBOOST — MIA-01
-   Moteur conversationnel local
+   Moteur conversationnel Cloudflare
    ========================================= */
 
 const byId = id => document.getElementById(id);
@@ -591,7 +591,7 @@ function reportAvailability() {
     if (loading) {
         status("Mia charge son intelligence artificielle…");
     } else if (ready) {
-        status("Mia est prête (" + (data.device === "webgpu" ? "GPU" : "CPU") + ").");
+        status("Mia est prête (" + "Cloudflare" + ").");
     } else {
         status("Mia chargera son modèle au démarrage.");
     }
@@ -607,7 +607,7 @@ function createEngine() {
 
     if (engine) return;
 
-    engine = new Worker("./moteur.js?v=mia03", {type:"module"});
+    engine = new Worker("./moteur.js?v=mia04", {type:"module"});
 
     engine.onmessage = ({ data }) => {
         if (data.type === "status") { status(data.message); return; }
@@ -737,7 +737,7 @@ function preloadModel() {
 
         loading = true;
 
-        status("Préchargement de Mia…");
+        status("Connexion à Mia…");
 
         engine.postMessage({
             type: "init"
