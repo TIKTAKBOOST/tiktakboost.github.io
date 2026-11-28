@@ -612,7 +612,7 @@ function createEngine() {
 
     if (engine) return;
 
-    engine = new Worker("./moteur.js?v=mia05", {type:"module"});
+    engine = new Worker("./moteur.js?v=mia06", {type:"module"});
 
     engine.onmessage = ({ data }) => {
         if (data.type === "status") { status(data.message); return; }
