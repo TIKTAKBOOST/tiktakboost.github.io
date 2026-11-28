@@ -476,7 +476,7 @@ footer a { color: var(--accent); }
     </a>
 </footer>
 
-<script src="portrait.js?v=mia01"></script>
+<script src="portrait.js?v=mia02"></script>
 
 <script>
 "use strict";
@@ -531,6 +531,7 @@ let ready = false;
 let loading = false;
 let busy = false;
 let pending = null;
+let responseTimer, preview = null, spoken = "", streamQueue = [], voiceInterrupted = false;
 let history = [];
 
 let recognition = null;
@@ -596,140 +597,26 @@ function reportAvailability() {
    INTELLIGENCE ARTIFICIELLE
    ========================================= */
 
-function workerMain() {
-
-    let generator = null;
-    let initPromise = null;
-
-    async function initialize() {
-
-        if (generator) return generator;
-
-        if (initPromise) return initPromise;
-
-        initPromise = (async () => {
-
-            const { pipeline, env } = await import(
-                "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.3/dist/transformers.min.js"
-            );
-
-            env.allowLocalModels = false;
-
-            env.useBrowserCache = true;
-
-            env.backends.onnx.wasm.numThreads = 1;
-
-            generator = await pipeline(
-                "text-generation",
-                "onnx-community/Qwen2.5-0.5B-Instruct",
-                {
-                    device: "wasm",
-                    dtype: "q8",
-
-                    progress_callback(info) {
-
-                        if (
-                            info.status === "progress" &&
-                            info.file?.endsWith(".onnx")
-                        ) {
-
-                            self.postMessage({
-                                type: "progress",
-                                loaded: info.loaded,
-                                total: info.total
-                            });
-
-                        }
-                    }
-                }
-            );
-
-            self.postMessage({ type: "ready" });
-
-            return generator;
-
-        })();
-
-        try {
-
-            return await initPromise;
-
-        } catch (error) {
-
-            initPromise = null;
-
-            throw error;
-        }
-    }
-
-    self.onmessage = async ({ data }) => {
-
-        try {
-
-            const model = await initialize();
-
-            if (data.type === "init") return;
-
-            self.postMessage({
-                type: "thinking"
-            });
-
-            const result = await model(
-                data.messages,
-                {
-                    max_new_tokens: 80,
-                    do_sample: false
-                }
-            );
-
-            const generated =
-                result[0].generated_text;
-
-            const last =
-                generated[generated.length - 1];
-
-            if (
-                last.role !== "assistant" ||
-                !last.content?.trim()
-            ) {
-                throw new Error("Réponse vide.");
-            }
-
-            self.postMessage({
-                type: "answer",
-                answer: last.content.trim()
-            });
-
-        } catch (error) {
-
-            self.postMessage({
-                type: "error",
-                error: error.message ||
-                    "Erreur du moteur local."
-            });
-
-        }
-    };
-}
-
 function createEngine() {
 
     if (engine) return;
 
-    const blob = new Blob(
-        ["(" + workerMain.toString() + ")()"],
-        { type: "text/javascript" }
-    );
-
-    const url = URL.createObjectURL(blob);
-
-    engine = new Worker(url, {
-        type: "module"
-    });
-
-    URL.revokeObjectURL(url);
+    engine = new Worker("./moteur.js?v=mia02", {type:"module"});
 
     engine.onmessage = ({ data }) => {
+        if (data.type === "status") { status(data.message); return; }
+        if (data.type === "partial" && pending) {
+            if (!preview) { addMessage("assistant", ""); preview = byId("conversation").lastElementChild; preview.append(document.createTextNode("")); }
+            preview.lastChild.textContent = data.text;
+            byId("conversation").scrollTop = byId("conversation").scrollHeight;
+            const rest = data.text.slice(spoken.length);
+            const match = rest.match(/^[\s\S]*?[.!?](?=\s)/);
+            if (match && byId("voice").checked && !voiceInterrupted) {
+                spoken += match[0]; streamQueue.push(match[0].trim()); playStream();
+            }
+            return;
+        }
+        if (data.type === "answer" || data.type === "error") clearTimeout(responseTimer);
 
         if (data.type === "progress") {
 
@@ -814,6 +701,7 @@ function createEngine() {
     };
 
     engine.onerror = () => {
+        clearTimeout(responseTimer);
 
         engine?.terminate();
 
@@ -896,6 +784,8 @@ function answerQuestion(question) {
     return new Promise((resolve, reject) => {
 
         pending = { resolve, reject };
+        clearTimeout(responseTimer);
+        responseTimer = setTimeout(() => { engine?.terminate(); engine = null; ready = false; loading = false; pending = null; reject(new Error("Délai dépassé. Réessaie.")); }, 180000);
 
         engine.postMessage({
 
@@ -970,6 +860,10 @@ if (typeof mountPortrait === "function") {
 
 }
 
+function playStream() {
+    if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
+    speak(streamQueue.shift());
+}
 function silenceMia() {
 
     currentUtterance = null;
@@ -1069,9 +963,9 @@ function speak(content) {
 
         byId("avatar").classList.remove("speaking");
 
+        if (streamQueue.length) { playStream(); return; }
         reportAvailability();
-
-        scheduleListening();
+        if (!busy) scheduleListening();
     };
 
     utterance.onerror = () => {
@@ -1348,6 +1242,7 @@ byId("composer").onsubmit = async event => {
 
     silenceMia();
 
+    preview = null; spoken = ""; streamQueue = []; voiceInterrupted = false;
     addMessage("user", question);
 
     status("Mia réfléchit…");
@@ -1358,7 +1253,7 @@ byId("composer").onsubmit = async event => {
 
         if (version !== turnVersion) return;
 
-        addMessage("assistant", answer);
+        if (preview) { preview.lastChild.textContent = answer; preview = null; } else addMessage("assistant", answer);
 
         busy = false;
 
@@ -1366,7 +1261,7 @@ byId("composer").onsubmit = async event => {
 
         if (byId("voice").checked) {
 
-            speak(answer);
+            if (!voiceInterrupted) { const rest = spoken ? (answer.startsWith(spoken.trim()) ? answer.slice(spoken.trim().length).trim() : "") : answer; if(rest) streamQueue.push(rest); playStream(); if (!currentUtterance) scheduleListening(); } else scheduleListening();
 
         } else {
 
@@ -1378,6 +1273,7 @@ byId("composer").onsubmit = async event => {
     } catch (error) {
 
         console.error(error);
+        streamQueue = []; silenceMia();
 
         status(
             "Mia n'a pas pu répondre : " +
@@ -1429,7 +1325,7 @@ byId("mic").onclick = () => {
 byId("voice").onchange = () => {
 
     if (!byId("voice").checked) {
-
+        streamQueue = []; voiceInterrupted = true;
         silenceMia();
 
         scheduleListening();
@@ -1437,6 +1333,7 @@ byId("voice").onchange = () => {
 };
 
 byId("stop-voice").onclick = () => {
+    streamQueue = []; voiceInterrupted = true;
 
     silenceMia();
 
