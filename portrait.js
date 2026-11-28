@@ -110,14 +110,3 @@ function mountPortrait(surface) {
 
     img.src = 'portrait.webp';
 }
-
-  }
-  function resume(){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);}
-  portrait.onload=()=>{
-    canvas.width=800; canvas.height=1000; gl.viewport(0,0,800,1000);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,portrait);
-    surface.querySelector('.portrait').replaceChildren(canvas);
-    document.addEventListener('visibilitychange',resume); reduced.addEventListener('change',resume); resume();
-  };
-  portrait.src='portrait.webp';
-}
