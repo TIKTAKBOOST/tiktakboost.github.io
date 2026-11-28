@@ -585,7 +585,7 @@ function reportAvailability() {
     if (loading) {
         status("Mia charge son intelligence artificielle…");
     } else if (ready) {
-        status("Mia est prête.");
+        status("Mia est prête (" + (data.device === "webgpu" ? "GPU" : "CPU") + ").");
     } else {
         status("Mia chargera son modèle au démarrage.");
     }
@@ -601,7 +601,7 @@ function createEngine() {
 
     if (engine) return;
 
-    engine = new Worker("./moteur.js?v=mia02", {type:"module"});
+    engine = new Worker("./moteur.js?v=mia03", {type:"module"});
 
     engine.onmessage = ({ data }) => {
         if (data.type === "status") { status(data.message); return; }
@@ -631,7 +631,7 @@ function createEngine() {
             );
 
             status(
-                "Chargement de Mia : " +
+                "Chargement de Mia (" + (data.total > 0 ? Math.round(data.loaded / data.total * 100) + "% du fichier" : "en cours") + ") : " +
                 loaded + " / " + total + " Mo"
             );
 
