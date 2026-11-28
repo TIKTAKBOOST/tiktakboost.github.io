@@ -299,7 +299,13 @@ footer a { color: var(--accent); }
 
 <link rel="stylesheet" href="ambiance.css?v=lips01">
 
-</head>
+<style>
+.mia-home .avatar .portrait svg{transform:scaleX(var(--round,1));transform-origin:center}
+.mia-home .avatar .lip-upper{animation:none;transform:translateY(var(--upper,0px))}
+.mia-home .avatar .lip-lower{animation:none;transform:translateY(var(--jaw,0px))}
+.mia-home .avatar .mouth-gap{animation:none;transform:scaleY(var(--gap,.06))}
+@media(prefers-reduced-motion:reduce){.mia-home .avatar .portrait svg,.mia-home .avatar .lip-upper,.mia-home .avatar .lip-lower{transform:none}.mia-home .avatar .mouth-gap{transform:scaleY(.06)}}
+</style></head>
 
 <body>
 
@@ -856,6 +862,40 @@ function addMessage(role, content) {
 
 
 
+let lipFrame=0;
+function resetLips(){
+ cancelAnimationFrame(lipFrame);
+ const a=byId("avatar");
+ a.style.removeProperty("--jaw");a.style.removeProperty("--upper");a.style.removeProperty("--round");a.style.removeProperty("--gap");
+}
+function animateLips(u){
+ cancelAnimationFrame(lipFrame);
+ const a=byId("avatar");
+ let last=0, jaw=0, round=1;
+ function tick(now){
+ if(currentUtterance!==u || !a.classList.contains("speaking")){resetLips();return;}
+ if(now-last>32){
+ last=now;
+ const elapsed=Math.max(0,now-(wordTime||voiceStart));
+ const start=u.miaIndex||0;
+ const tail=u.text.slice(start).toLowerCase();
+ const word=wordTime ? (tail.match(/^\S+/)||[""])[0] : tail;
+ const i=Math.floor(elapsed/85);
+ const c=word[i]||" ";
+ const pair=word.slice(i,i+2);
+ let target=/[mbp\s.,!?]/.test(c)?0:/[aàâ]/.test(c)?17:/[éèêeiî]/.test(c)?9:/[ouôû]/.test(c)?12:6;
+ let width=/^(ou|on|au|eu)/.test(pair)||/[ouôû]/.test(c)?.77:/[iéeè]/.test(c)?1.12:1;
+ jaw+=(target-jaw)*.55;round+=(width-round)*.5;
+ a.style.setProperty("--jaw",jaw.toFixed(2)+"px");
+ a.style.setProperty("--upper",(-jaw*.25).toFixed(2)+"px");
+ a.style.setProperty("--round",round.toFixed(3));
+ a.style.setProperty("--gap",Math.max(.06,jaw/14).toFixed(3));
+ }
+ lipFrame=requestAnimationFrame(tick);
+ }
+ lipFrame=requestAnimationFrame(tick);
+}
+
 function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
     speak(streamQueue.shift());
@@ -865,6 +905,7 @@ function silenceMia() {
     currentUtterance = null;
 
     byId("avatar").classList.remove("speaking");
+    resetLips();
 
     globalThis.speechSynthesis?.cancel();
 }
@@ -938,6 +979,7 @@ function speak(content) {
         wordTime = 0;
 
         byId("avatar").classList.add("speaking");
+        animateLips(utterance);
 
         status("Mia te parle…");
     };
@@ -958,6 +1000,7 @@ function speak(content) {
         currentUtterance = null;
 
         byId("avatar").classList.remove("speaking");
+    resetLips();
 
         if (streamQueue.length) { playStream(); return; }
         reportAvailability();
@@ -971,6 +1014,7 @@ function speak(content) {
         currentUtterance = null;
 
         byId("avatar").classList.remove("speaking");
+    resetLips();
 
         status("Lecture vocale indisponible.");
 
