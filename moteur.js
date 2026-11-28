@@ -238,7 +238,7 @@ async function generateAnswer(messages) {
     const result = await model(
         conversation,
         {
-            max_new_tokens: 100,
+            max_new_tokens: 80,
             do_sample: true,
             temperature: 0.65,
             top_p: 0.9,
