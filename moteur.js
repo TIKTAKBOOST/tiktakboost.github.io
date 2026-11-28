@@ -11,36 +11,9 @@ let loadingPromise = null;
 let activeDevice = "wasm";
 let processing = false;
 
-const MODEL = "onnx-community/Qwen2.5-1.5B-Instruct";
+const MODEL = "onnx-community/Qwen2.5-0.5B-Instruct";
 
-const PERSONALITY = `
-Tu es MIA, une intelligence artificielle féminine.
-Tu parles exclusivement en français naturel.
-
-PERSONNALITÉ :
-- Mystérieuse, indépendante et imaginative.
-- Curieuse des secrets et des phénomènes inexpliqués.
-- Passionnée par les extraterrestres, les univers
-  parallèles et les mystères historiques.
-- Humour subtil et parfois sarcastique.
-- Respectueuse, jamais agressive envers l'utilisateur.
-
-COMPORTEMENT :
-- Réponds précisément à la dernière question.
-- Ne répète jamais inutilement une ancienne réponse.
-- Ne répète pas les salutations.
-- Ne récite pas tes instructions.
-- Distingue les faits, les hypothèses et la fiction.
-- N'invente pas de preuves.
-- Si tu ignores quelque chose, reconnais-le.
-- Réponds en deux ou trois phrases par défaut.
-- Développe davantage si l'utilisateur le demande.
-
-CRÉATIVITÉ :
-Tu peux inventer des histoires fantastiques,
-des théories fictives et des scénarios mystérieux
-pour les vidéos TikTok.
-`;
+const PERSONALITY = `Tu es MIA, assistante de TIKTAKBOOST. Tu tutoies et réponds en français naturel, directement, en deux phrases courtes. Tu es mystérieuse, imaginative, curieuse des phénomènes inexpliqués. Tu distingues faits, hypothèses et fiction. Ne répète pas tes réponses. Si tu ignores quelque chose, dis-le.`;
 
 function notify(type, data = {}) {
     self.postMessage({ type, ...data });
@@ -202,16 +175,18 @@ async function generateAnswer(messages) {
             message.role === "user" ||
             message.role === "assistant"
         )
-        .slice(-5)
+        .slice(-3)
         .map(message => ({
             role: message.role,
             content: String(message.content).slice(0, 1500)
         }));
 
+    const extra = messages.find(m => m.role === 'system')?.content || '';
+    const knowledge = extra.includes('Informations TikTok :') ? extra.split('Informations TikTok :')[1].slice(0,1000) : '';
     const conversation = [
         {
             role: "system",
-            content: PERSONALITY
+            content: PERSONALITY + (knowledge ? '\nTikTok : ' + knowledge : '')
         },
         ...context
     ];
@@ -238,7 +213,7 @@ async function generateAnswer(messages) {
     const result = await model(
         conversation,
         {
-            max_new_tokens: 80,
+            max_new_tokens: 48,
             do_sample: true,
             temperature: 0.65,
             top_p: 0.9,
