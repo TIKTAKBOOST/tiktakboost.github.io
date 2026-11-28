@@ -297,7 +297,7 @@ footer a { color: var(--accent); }
 }
 </style>
 
-<link rel="stylesheet" href="ambiance.css">
+<link rel="stylesheet" href="ambiance.css?v=lips01">
 
 </head>
 
@@ -324,9 +324,9 @@ footer a { color: var(--accent); }
     <div id="avatar"
          class="avatar"
          role="img"
-         aria-label="Mia, assistante virtuelle de TIKTAKBOOST">
+         aria-label="Lèvres animées de Mia">
 
-        <div class="portrait"></div>
+        <div class="portrait"><svg viewBox="0 0 240 130" width="240" height="130" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lipTop" x2="0" y2="1"><stop stop-color="#f8a0ad"/><stop offset=".45" stop-color="#c54b69"/><stop offset="1" stop-color="#70223c"/></linearGradient><linearGradient id="lipBottom" x2="0" y2="1"><stop stop-color="#8f2948"/><stop offset=".55" stop-color="#ed829a"/><stop offset="1" stop-color="#a43d5a"/></linearGradient></defs><ellipse class="mouth-gap" cx="120" cy="65" rx="88" ry="17" fill="#35121f"/><g class="lip-upper"><path d="M25 65 Q54 45 87 36 Q105 30 120 44 Q135 30 153 36 Q186 45 215 65 Q165 59 120 65 Q75 59 25 65Z" fill="url(#lipTop)"/><path d="M63 48 Q94 35 108 44" fill="none" stroke="#ffd0d8" stroke-opacity=".48" stroke-width="3" stroke-linecap="round"/></g><g class="lip-lower"><path d="M25 65 Q75 59 120 65 Q165 59 215 65 Q176 99 120 100 Q64 99 25 65Z" fill="url(#lipBottom)"/><path d="M79 83 Q120 97 161 83" fill="none" stroke="#ffd0d8" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/></g></svg></div>
 
     </div>
 
@@ -476,7 +476,7 @@ footer a { color: var(--accent); }
     </a>
 </footer>
 
-<script src="portrait.js?v=mia02"></script>
+
 
 <script>
 "use strict";
@@ -854,11 +854,7 @@ function addMessage(role, content) {
    PORTRAIT ET SYNCHRONISATION VOCALE
    ========================================= */
 
-if (typeof mountPortrait === "function") {
 
-    mountPortrait(byId("avatar"));
-
-}
 
 function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
