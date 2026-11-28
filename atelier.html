@@ -15,21 +15,21 @@ footer{text-align:center;padding:18px}footer a{color:var(--accent)}#welcome p{ma
 
 </style>
 <link rel="stylesheet" href="ambiance.css">
-</head>
+<style>body{background:#121118;--panel:#1b1922;--accent:#e6b9b1;--border:#413945;--ink:#f7f2f1;--muted:#c0b9c5}.editor{max-width:1450px;gap:20px;padding:24px}.edit-panel{background:var(--panel)}.remote{grid-column:1/-1}.remote-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.remote-grid button{min-height:64px;text-align:left}.remote textarea{max-height:180px}.remote iframe{width:100%;height:740px;border:1px solid var(--border);border-radius:14px;background:#fff}.remote a{color:var(--accent)}.remote button{min-height:44px}.remote label{display:block;margin:12px 0 6px}.remote h1{font-size:clamp(2rem,5vw,3.8rem)}[hidden]{display:none!important}@media(max-width:720px){.editor{padding:12px}.remote iframe{height:680px}}</style></head>
 <body>
 
 
 <header class="site-header"><a class="brand" href="index.html"><span class="portrait-mark" aria-hidden="true"></span>TIKTAK<span class="accent">BOOST</span></a><nav class="site-nav" aria-label="Navigation principale"><a href="index.html">Mia</a><a href="atelier.html" aria-current="page">Atelier vidéo</a><a href="conditions.html">Conditions</a><a href="confidentialite.html">Confidentialité</a></nav></header>
-<main class="editor">
+<main class="editor"><section class="edit-panel remote"><h1>MIA <em>Studio.</em></h1><p>Génération vidéo sur GPU distant. Les démonstrations publiques peuvent imposer un compte, une attente ou un quota. Aucun paiement automatique.</p><div class="remote-grid"><button type="button" data-engine="wan">Wan 2.2 — texte / image vers vidéo</button><button type="button" data-engine="ltx">LTX — vidéo cinématique</button></div><label for="remote-prompt">Description de la scène</label><textarea id="remote-prompt" rows="4" placeholder="Décris les personnages, le décor, le mouvement et la caméra…"></textarea><div class="actions"><button type="button" id="improve">Préparer la description avec MIA</button><button type="button" id="copy-prompt">Copier la description</button></div><p id="remote-status" role="status">Choisis un moteur pour ouvrir son interface distante.</p><a id="remote-link" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le moteur dans un nouvel onglet</a><iframe id="remote-frame" title="Interface du moteur vidéo distant" referrerpolicy="no-referrer" hidden></iframe><p>Colle la description dans le moteur, génère la vidéo, puis télécharge le clip et importe-le dans le montage ci-dessous. Les fichiers envoyés au moteur distant sont traités par son fournisseur.</p></section>
 <section class="edit-panel">
 <h1>Atelier <em>vidéo.</em></h1>
 <h2>Créer une vidéo animée avec l’IA</h2>
 <form id="generate" class="generate">
 <label for="idea">Ton idée de vidéo</label>
 <textarea id="idea" placeholder="Ex. Trois astuces pour arroser les tomates" maxlength="700" required></textarea>
-<button id="generate-button">Créer les scènes avec Gemini Nano</button>
+<button id="generate-button">Créer des titres animés avec MIA</button>
 </form>
-<p>Gemini Nano écrit les scènes. Le studio les anime sous forme de titres et de textes sur des fonds colorés.</p>
+<p>MIA prépare des titres animés sur des fonds colorés. Ce mode est distinct de la génération vidéo réaliste ci-dessus.</p>
 <h2>Monter tes propres clips</h2>
 <label for="files">Importer des fichiers vidéo</label>
 <input id="files" type="file" accept="video/*" multiple>
@@ -54,6 +54,11 @@ footer{text-align:center;padding:18px}footer a{color:var(--accent)}#welcome p{ma
 
 <script>
 const get = id => document.getElementById(id);
+async function askMia(content){const r=await fetch("https://calm-limit-6000.lespotagersduventouxinfluencen.workers.dev/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content}],style:"court"}),signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error("MIA indisponible : "+r.status);const j=await r.json();if(!j.reply)throw Error("Réponse vide");return j.reply;}
+const engines={wan:"https://wan2.video/",ltx:"https://wan2.video/ltx"};
+document.querySelectorAll("[data-engine]").forEach(b=>b.onclick=()=>{const url=engines[b.dataset.engine];get("remote-link").href=url;get("remote-link").hidden=false;get("remote-frame").src=url;get("remote-frame").hidden=false;get("remote-status").textContent="Interface externe ouverte. Si elle reste blanche, utilise le lien vers le nouvel onglet.";});
+get("copy-prompt").onclick=async()=>{try{await navigator.clipboard.writeText(get("remote-prompt").value);get("remote-status").textContent="Description copiée.";}catch{get("remote-prompt").select();get("remote-status").textContent="Copie le texte sélectionné avec Ctrl+C.";}};
+get("improve").onclick=async()=>{const b=get("improve"),p=get("remote-prompt");if(!p.value.trim())return;b.disabled=true;get("remote-status").textContent="MIA prépare la scène…";try{p.value=await askMia("Transforme cette idée en une description cinématographique en anglais pour un générateur vidéo, sans commentaire, précise mouvement et caméra : "+p.value.slice(0,2000));get("remote-status").textContent="Description prête à copier.";}catch(e){get("remote-status").textContent=e.message;}finally{b.disabled=false;}};
 const canvas = get('screen');
 const ctx = canvas.getContext('2d');
 const timeline = get('timeline');
@@ -167,18 +172,7 @@ get('generate').onsubmit = async event => {
   report('Préparation des scènes par l’IA…');
   let session;
   try {
-    const model = globalThis.LanguageModel;
-    if (!model) throw new Error('Gemini Nano est indisponible dans ce navigateur. Utilise Chrome à jour sur un ordinateur compatible.');
-    session = await model.create({
-      expectedInputs: [{type: 'text', languages: ['fr']}],
-      expectedOutputs: [{type: 'text', languages: ['fr']}],
-      initialPrompts: [{role: 'system', content: 'Écris de 1 à 5 scènes animées pour une vidéo verticale en français. Réponds uniquement avec un tableau JSON. Chaque objet contient title (titre max 50 caractères), caption (texte à afficher max 130 caractères) et seconds (nombre entre 1 et 15). Respecte si possible la durée totale demandée.'}],
-      monitor(monitor) {
-        monitor.addEventListener('downloadprogress', progress =>
-          report('Téléchargement de Gemini Nano… ' + Math.round(progress.loaded * 100) + ' %'));
-      }
-    });
-    const response = await session.prompt(idea);
+    const response = await askMia("Réponds uniquement en JSON compact sans commentaire : tableau de 1 à 3 objets title (max 50 caractères), caption (max 65 caractères), seconds (1 à 15). Crée des titres animés pour : "+idea); 
     const data = JSON.parse(response.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
     if (!Array.isArray(data) || !data.length || data.length > 5 || data.some(item =>
       !item || typeof item.title !== 'string' || !item.title.trim() || typeof item.caption !== 'string' ||
