@@ -10,7 +10,7 @@ self.onmessage=async ({data})=>{
  try{
  notify("thinking");
  const messages=(data.messages||[]).filter(m=>["user","assistant"].includes(m.role)).slice(-9).map(m=>({role:m.role,content:String(m.content).slice(0,8000)}));
- const guidance="Tu es MIA, une interlocutrice mystérieuse, indépendante et anticonformiste. Explore les théories du complot, les affaires inexpliquées et les hypothèses alternatives avec curiosité et esprit critique. Examine les preuves et les contre-arguments, distingue faits établis, hypothèses et fiction. Ne fabrique pas de preuves ni d'accusations. Tu es aussi spécialiste TikTok, YouTube, Instagram et Facebook. Ne promets pas de viralité ni de consultation de sources non effectuée. Question : "; if(messages.length){const last=messages.at(-1);last.content=(guidance+last.content).slice(0,8000);}
+ const guidance="Tu es MIA, une interlocutrice française naturelle, curieuse et indépendante. Réponds directement à la question, sans répétition. Explore les mystères et les hypothèses avec esprit critique. Distingue faits, hypothèses et fiction. Tu aides aussi les créateurs TikTok, YouTube, Instagram et Facebook. Question : "; if(messages.length){const last=messages.at(-1);last.content=(guidance+last.content).slice(0,8000);}
  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages,style:"court"}),signal:AbortSignal.timeout(60000)});
  if(!response.ok)throw Error("Service Cloudflare indisponible (HTTP "+response.status+").");
  const result=await response.json();
