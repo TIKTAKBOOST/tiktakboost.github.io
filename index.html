@@ -1051,7 +1051,12 @@ function speak(content) {
     const utterance =
         new SpeechSynthesisUtterance(cleanText);
 
-    utterance.lang = "fr-FR";
+    // Choisir une voix compatible avec la langue de la réponse lorsque possible.
+    const lastQuestion = [...history].reverse().find(m => m.role === "user")?.content || "";
+    const languageHint = /[¿¡ñáéíóú]|\b(hola|gracias|por favor)\b/i.test(lastQuestion) ? "es-ES"
+      : /\b(hello|thank you|please|how are|what is)\b/i.test(lastQuestion) ? "en-US"
+      : "fr-FR";
+    utterance.lang = languageHint;
 
     // Cadence plus naturelle, sans accélération artificielle.
     utterance.rate = 1.02;
@@ -1060,7 +1065,7 @@ function speak(content) {
 
     const frenchVoice =
         speechSynthesis.getVoices()
-            .filter(v => /^fr\b/i.test(v.lang))
+            .filter(v => v.lang.toLowerCase().startsWith(languageHint.slice(0,2).toLowerCase()))
             .sort(
                 (a, b) => voiceRank(b) - voiceRank(a)
             )[0];
@@ -1451,10 +1456,17 @@ byId("composer").onsubmit = async event => {
 
 byId("mic").onclick = () => {
 
+    // Un appui sur le micro pendant que Mia parle interrompt la lecture,
+    // sans désactiver la session vocale.
+    if (session && currentUtterance) {
+        streamQueue = [];
+        voiceInterrupted = true;
+        silenceMia();
+        startListening();
+        return;
+    }
     if (session) {
-
         stopMicrophone();
-
         return;
     }
 
