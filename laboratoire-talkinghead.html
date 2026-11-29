@@ -13,18 +13,18 @@
 <p>Essai isolé de l'avatar 3D open source. Cette page ne remplace pas Mia et ne demande aucune clé privée.</p>
 <div id="avatar3d" aria-label="Aperçu de l'avatar 3D"></div>
 <p id="status" role="status">Chargement du moteur 3D…</p>
-<button id="reset" disabled>Recentrer l'avatar</button>
+<button id="full" disabled>Corps entier</button> <button id="upper" disabled>Visage</button>
 <p class="note">Le visage 3D est testé séparément de la voix : la synchronisation des lèvres, le microphone et l'intégration à l'IA ne sont pas encore validés. Le modèle de démonstration est téléchargé depuis le projet TalkingHead. Une connexion Internet et WebGL sont nécessaires.</p>
 <p><a href="./index.html">Retour à Mia</a> · <a href="https://github.com/met4citizen/TalkingHead">Code source TalkingHead</a></p>
 </main>
 <script type="module">
-const status=document.getElementById('status'),reset=document.getElementById('reset');
+const status=document.getElementById('status'),full=document.getElementById('full'),upper=document.getElementById('upper');
 try {
  const {TalkingHead}=await import('talkinghead');
- const head=new TalkingHead(document.getElementById('avatar3d'),{cameraView:'upper',modelPixelRatio:Math.min(devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
+ const head=new TalkingHead(document.getElementById('avatar3d'),{cameraView:'full',modelPixelRatio:Math.min(devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
  await head.showAvatar({url:'https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/avatars/brunette.glb',body:'F',avatarMood:'neutral',lipsyncLang:'fr'},ev=>{if(ev.lengthComputable)status.textContent='Chargement du modèle : '+Math.round(100*ev.loaded/ev.total)+' %';});
  status.textContent='Avatar chargé. Vérifie sa fluidité sur ton appareil.';
- reset.disabled=false;reset.onclick=()=>head.lookAt(0,0,1000);
+ full.disabled=false;upper.disabled=false;full.onclick=()=>head.setView('full');upper.onclick=()=>head.setView('upper');
  document.addEventListener('visibilitychange',()=>{if(document.hidden)head.stop();else head.start();});
 }catch(e){status.textContent='Impossible de charger l’avatar : '+(e?.message||String(e));}
 </script></body></html>
