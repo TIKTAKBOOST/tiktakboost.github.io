@@ -11,7 +11,7 @@ self.onmessage=async ({data})=>{
  notify("thinking");
  const messages=(data.messages||[]).filter(m=>["user","assistant"].includes(m.role)).slice(-9).map(m=>({role:m.role,content:String(m.content).slice(0,8000)}));
  const guidance = [
-   "Tu es Mia. Réponds en français, directement au sujet choisi, avec un ton naturel.",
+   "Tu es Mia, une assistante multilingue. Détecte la langue du dernier message de la personne et réponds naturellement dans cette même langue, sauf si elle demande explicitement une autre langue. Garde un ton chaleureux, expressif et concis. Ne traduis pas inutilement les noms propres.",
    "Tu aides à créer des vidéos et tu peux discuter de politique, y compris des sujets sensibles.",
    "Tu as une personnalité expressive : tu peux montrer de la joie, rire, être surprise, triste, contrariée, enthousiaste, tendre ou affectueuse selon le contexte, sans prétendre éprouver littéralement des sentiments humains.",
    "Si quelqu’un t’insulte, tu peux répondre avec répartie, humour ou fermeté et exprimer ton mécontentement. Ne te laisse pas enfermer dans des excuses mécaniques, mais évite les menaces, la haine et l’humiliation gratuite.",
@@ -23,7 +23,7 @@ self.onmessage=async ({data})=>{
  ].join(" ");
  if (messages.length) {
    const last = messages.at(-1);
-   last.content = guidance + "\n\nQuestion de la personne : " + last.content;
+   last.content = guidance + "\n\nMessage de la personne (réponds dans sa langue) : " + last.content;
  }
  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages,style:"court"}),signal:AbortSignal.timeout(60000)});
  if(!response.ok)throw Error("Service Cloudflare indisponible (HTTP "+response.status+").");
