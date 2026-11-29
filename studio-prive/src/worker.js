@@ -36,6 +36,21 @@ export default {
     if (!env.MEDIA) return json({ error: "Stockage privé non configuré" }, 503);
     const url = new URL(request.url);
     if (request.method !== "GET") return json({ error: "Méthode non autorisée" }, 405);
+    if (url.pathname === "/" || url.pathname === "/studio") {
+      const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio privé de Mia</title><style>body{font:16px system-ui;background:#10131d;color:#f4f5fb;max-width:960px;margin:40px auto;padding:0 20px}h1{font-size:2rem}p{color:#b9bfd0}button,a{color:#fff;background:#353c60;border:0;border-radius:9px;padding:10px 14px;cursor:pointer}li{padding:18px 0;border-bottom:1px solid #34394c}small{display:block;color:#b9bfd0;margin:8px 0}a{display:inline-block;text-decoration:none}</style></head><body><h1>Studio privé de Mia</h1><p>Bibliothèque des créations archivées. L'accès est réservé au propriétaire.</p><button id="reload">Actualiser</button><p id="status" role="status">Chargement…</p><ul id="files"></ul><script>
+      const status=document.getElementById('status'),list=document.getElementById('files');
+      async function load(){status.textContent='Lecture de la bibliothèque…';list.replaceChildren();try{
+      const res=await fetch('/api/creations',{credentials:'same-origin',cache:'no-store'});const data=await res.json();
+      if(!res.ok)throw Error(data.error||'Erreur de chargement');
+      status.textContent=data.creations.length+' fichier(s) archivé(s)'+(data.truncated?' — autres fichiers non affichés':'');
+      for(const item of data.creations){const li=document.createElement('li'),name=document.createElement('strong'),info=document.createElement('small'),link=document.createElement('a');
+      name.textContent=item.key.split('/').pop();info.textContent=new Date(item.uploaded).toLocaleString('fr-FR')+' · '+Math.ceil(item.size/1024)+' Ko';
+      link.textContent='Télécharger';link.href='/api/download?key='+encodeURIComponent(item.key);li.append(name,info,link);list.append(li);}
+      }catch(e){status.textContent='Impossible de lire la bibliothèque : '+e.message;}}
+      document.getElementById('reload').addEventListener('click',load);load();
+      </script></body></html>`;
+      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+    }
     if (url.pathname === "/api/creations") {
       const objects = await env.MEDIA.list({ prefix: "creations/", limit: 100 });
       return json({ creations: objects.objects.map(o => ({
