@@ -325,6 +325,20 @@ body{background:radial-gradient(ellipse at 30% 35%,#172b4c 0,transparent 45%),#0
     .controls #composer {order:-2;}
     .controls #status {order:-1;margin:0;}
 }
+.mia-clignement { animation: cligner 8s step-end infinite; }
+@keyframes cligner {
+  0%, 35%, 80%, 100% { transform: translateY(0); }
+  32%, 34.5%, 77%, 79.5% { transform: translateY(-165px); }
+  32.4%, 34%, 77.4%, 79% { transform: translateY(-330px); }
+  32.8%, 33.6%, 77.8%, 78.6% { transform: translateY(-495px); }
+  33.2%, 78.2% { transform: translateY(-660px); }
+}
+#avatar[data-state="listening"] .mia-expression { transform: translateX(-360px); }
+#avatar.speaking .mia-expression { transform: translateX(-720px); }
+@media (prefers-reduced-motion: reduce) {
+  .mia-clignement { animation:none; }
+  #avatar .mia-expression { transform:none; }
+}
 </style></head>
 
 <body>
@@ -354,6 +368,9 @@ body{background:radial-gradient(ellipse at 30% 35%,#172b4c 0,transparent 45%),#0
 
         <svg class="mia-neon" viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             <image href="/mia-neon.webp" width="1536" height="1024"/>
+            <svg x="600" y="200" width="360" height="165" viewBox="0 0 360 165" overflow="hidden">
+                <g class="mia-expression"><image class="mia-clignement" href="/mia-regard.webp" width="1080" height="825"/></g>
+            </svg>
             <svg id="lip-frame" x="660" y="423" width="220" height="167" viewBox="0 0 220 167" overflow="hidden">
                 <image href="/mia-levres-v2.webp" width="220" height="1503"/>
             </svg>
