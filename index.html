@@ -1012,11 +1012,11 @@ function silenceMia() {
 
 function voiceRank(v) {
 
-    return 4 * Number(
-        /natural|neural|premium|enhanced/i.test(v.name)
-    ) + 2 * Number(
+    return 8 * Number(
+        /natural|neural|premium|enhanced|online/i.test(v.name)
+    ) + 3 * Number(
         /^fr-FR$/i.test(v.lang)
-    ) + Number(v.default);
+    ) + 2 * Number(v.default) + Number(!v.localService);
 }
 
 globalThis.speechSynthesis?.getVoices();
@@ -1053,7 +1053,10 @@ function speak(content) {
 
     utterance.lang = "fr-FR";
 
-    utterance.rate = 0.95;
+    // Cadence plus naturelle, sans accélération artificielle.
+    utterance.rate = 1.02;
+    utterance.pitch = 1.03;
+    utterance.volume = 1;
 
     const frenchVoice =
         speechSynthesis.getVoices()
