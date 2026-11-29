@@ -1502,6 +1502,18 @@ byId("stop-voice").onclick = () => {
     scheduleListening();
 };
 
+// Raccourci d'interruption : Échap coupe immédiatement la lecture,
+// y compris lorsque la voix distante Hélène est en cours de préparation.
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || (!currentUtterance && !streamQueue.length)) return;
+    streamQueue = [];
+    voiceInterrupted = true;
+    silenceMia();
+    status("Mia s'est arrêtée. Tu peux reprendre la parole.");
+    scheduleListening();
+});
+
+
 byId("reset").onclick = () => {
 
     if (busy) return;
