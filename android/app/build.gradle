@@ -9,14 +9,14 @@ android {
         targetSdk 35
         versionCode 5
         versionName '1.0.4'
-        manifestPlaceholders = [miaAppLabel: 'Mia']
+        resValue 'string', 'mia_app_label', 'Mia'
     }
 
     buildTypes {
         preview {
             initWith debug
             applicationIdSuffix '.preview'
-            manifestPlaceholders = [miaAppLabel: 'Mia Essai']
+            resValue 'string', 'mia_app_label', 'Mia Essai'
         }
     }
 }
