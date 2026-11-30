@@ -14,7 +14,7 @@ const form=document.getElementById("video-form"),prompt=document.getElementById(
 let running=false,job=null,videoUrl="",downloadObjectUrl="";
 function releaseDownload(){if(downloadObjectUrl){URL.revokeObjectURL(downloadObjectUrl);downloadObjectUrl=""}}
 function setBusy(v){running=v;button.disabled=v;cancel.hidden=!v}
-function getVideoFile(value){if(typeof value==="string")return value;if(value&&typeof value==="object")return value.video?.url||value.url||(value.video?.path||value.path ? "https://lightricks-ltx-2-5.hf.space/gradio_api/file="+encodeURI(value.video?.path||value.path) : null);return null}
+function getVideoFile(value){if(!value)return null;if(typeof value==="string"){if(/^https?:\/\//i.test(value))return value;if(value.startsWith("/gradio_api/file=")||value.startsWith("/file="))return value;if(/\.mp4$/i.test(value))return "/gradio_api/file="+encodeURI(value);return null;}if(typeof value==="object")return getVideoFile(value.video)||getVideoFile(value.url)||getVideoFile(value.path);return null;}
 form.addEventListener("submit",async e=>{e.preventDefault();if(running)return;const description=prompt.value.trim();if(!description)return;setBusy(true);result.hidden=true;releaseDownload();videoUrl="";download.disabled=true;video.removeAttribute("src");video.load();status.textContent="Connexion au moteur LTX-2.5…";try{
 const app=await Client.connect("Lightricks/LTX-2.5");
 status.textContent="Demande envoyée au GPU partagé. Attente du résultat…";
@@ -29,11 +29,10 @@ download.addEventListener("click",async()=>{if(!videoUrl)return;download.disable
   const blob=await response.blob();
   const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
   if(header.length<12||String.fromCharCode(...header.slice(4,8))!=="ftyp")throw Error("La réponse du serveur ne contient pas un fichier MP4 valide");
-  releaseDownload();downloadObjectUrl=URL.createObjectURL(blob);
   const link=document.createElement("a");link.href=downloadObjectUrl;link.download="mia-universe-ltx25.mp4";document.body.append(link);link.click();link.remove();
   status.textContent="Téléchargement MP4 demandé à ton navigateur.";
 }catch(error){
-  status.textContent="Téléchargement impossible : "+error.message+". Le fichier peut être protégé ou expiré. Aucune redirection externe.";
+  status.textContent="Téléchargement impossible : "+error.message+". Aucune redirection externe.";
 }finally{download.disabled=false;download.textContent=original}
 });
 // Une commande vocale passée par Mia préremplit et lance automatiquement la génération.
