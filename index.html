@@ -874,12 +874,12 @@ async function miaSourcedSearch(question) {
         if(!response.ok)throw new Error('Service indisponible');
         const json=await response.json();const pages=Object.values(json.query?.pages||{}).sort((a,b)=>(a.index??99)-(b.index??99));
         if(!pages.length)return 'Je n’ai pas trouvé de résultat sur Wikipédia pour '+subject+'. Tu peux reformuler ta recherche.';
-        return 'Voici des informations issues de Wikipédia (elles ne constituent pas une recherche web exhaustive ni une actualité vérifiée) :\\n'+pages.map(p=>p.title+' : '+(p.extract||'Résumé indisponible').slice(0,450)+'\\nSource : https://fr.wikipedia.org/?curid='+encodeURIComponent(p.pageid)).join('\\n\\n');
+        return 'Voici des informations issues de Wikipédia (elles ne constituent pas une recherche web exhaustive ni une actualité vérifiée) :\n'+pages.map(p=>p.title+' : '+(p.extract||'Résumé indisponible').slice(0,450)+'\nSource : https://fr.wikipedia.org/?curid='+encodeURIComponent(p.pageid)).join('\n\n');
     } finally {clearTimeout(timeout)}
 }
 
 function answerQuestion(question) {
-    if (/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia)\\b/i.test(question.trim())) {
+    if (/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia)\b/i.test(question.trim())) {
         return miaSourcedSearch(question).catch(()=> 'La recherche Wikipédia est momentanément indisponible. Réessaie plus tard.');
     }
 
