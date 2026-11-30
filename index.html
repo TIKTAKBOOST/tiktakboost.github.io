@@ -343,6 +343,10 @@ body{background:radial-gradient(ellipse at 30% 35%,#172b4c 0,transparent 45%),#0
 <style>
 #avatar .mia-3d-host{position:absolute;inset:0;z-index:5;pointer-events:none}
 #avatar.mia-3d-active>.mia-neon{visibility:hidden}
+#avatar.mia-3d-active.speaking .mia-3d-host{filter:brightness(1.09)}
+#avatar.mia-3d-active[data-state="listening"] .mia-3d-host{filter:drop-shadow(0 0 12px #6effdc55)}
+#avatar.mia-3d-active[data-state="thinking"] .mia-3d-host{filter:saturate(.85)}
+
 #avatar .mia-3d-status{position:absolute;z-index:6;left:12px;top:12px;font-size:12px;color:#d6edff;background:#091528b8;border-radius:8px;padding:5px 8px}
 #avatar.mia-3d-active .mia-3d-status{display:none}
 </style>
