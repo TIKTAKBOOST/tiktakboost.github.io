@@ -431,7 +431,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
     <nav class="site-nav" aria-label="Navigation principale">
         <a href="index.html" aria-current="page">Mia</a>
-        <a href="atelier.html">Atelier vidéo</a><a href="outils.html">Recherche & fichiers</a><a href="decouverte.html">Découverte</a>
+        <a href="atelier.html">Atelier vidéo (en construction)</a><a href="outils.html">Recherche & fichiers</a><a href="decouverte.html">Découverte</a>
         <a href="conditions.html">Conditions</a>
         <a href="confidentialite.html">Confidentialité</a>
     </nav>
@@ -455,7 +455,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
         <div class="identity">MIA / INTELLIGENCE VIVANTE</div><h1>Mia<em>.</em></h1>
 
         <p>
-            Crée une vidéo, prépare un script ou pose une question sur un sujet de société.
+            Prépare un script ou pose une question sur un sujet de société. La création vidéo est en construction.
         </p>
 
         <div class="suggestions">
@@ -895,7 +895,7 @@ function answerQuestion(question) {
         "Quand on te demande de coder, fournis du code complet et copiable, précise le nom du fichier et les étapes d’installation, et explique les erreurs concrètement. " +
         "Tu connais GitHub Pages, Cloudflare Workers, les appels API, les clés secrètes côté serveur et les contraintes de sécurité. " +
         "Tu ne prétends jamais modifier un dépôt GitHub, déployer un site, tester du code ou accéder à des fichiers sans outil réellement connecté et exécuté. " +
-        "Tu connais la création vidéo et TikTok, mais tu réponds aussi aux autres sujets. " +
+        "Tu connais la création vidéo et TikTok, mais tu réponds aussi aux autres sujets. La génération de vidéos sur Mia Universe est en construction : ne la propose jamais spontanément. Si on te le demande, explique simplement que ce service n’est pas disponible, sans annoncer de date. " +
         "N’affirme jamais avoir recherché sur le Web, créé un fichier ou exécuté une action si aucun outil ne l’a réellement fait. " +
         "Si une information récente exige une vérification externe, indique cette limite.";
 
@@ -1539,20 +1539,13 @@ byId("composer").onsubmit = async event => {
 
     if (handleVoiceCommand(question)) return;
 
-    // Demande de création vidéo : transfert direct vers le seul moteur LTX-2.5.
-    // Ne pas confondre avec une question sur les vidéos ou le montage.
-    const videoRequest = question.match(/^(?:(?:mia[, ]+)?(?:peux[- ]tu |pourrais[- ]tu |s['’]il te pla[iî]t |je voudrais (?:que tu )?|j['’]aimerais (?:que tu )?)?)(?:cr[ée]e?|g[ée]n[èe]re?|fais(?:[- ]moi)?|fabrique|produis)\s+(?:moi\s+|une\s+|un\s+|la\s+|le\s+|des\s+|petite\s+|courte\s+)*(?:vid[ée]o|clip|film|s[ée]quence)(?:\s+(?:de|sur|avec|qui montre|montrant|o[uù]|dans laquelle|dans lequel|:|,))?\s*(.*)$/i);
+    // Génération vidéo indisponible : ne pas rediriger vers l'atelier.
+    const videoRequest = /(?:cr[ée]e|g[ée]n[èe]re|fabrique|produis|fais(?:-moi)?)\s+(?:une?\s+)?(?:vid[ée]o|clip|film)/i.test(question);
     if (videoRequest) {
-        const description = videoRequest[1].trim();
-        if (!description) {
-            addMessage("user", question);
-            addMessage("assistant", "Bien sûr. Décris-moi la scène que tu veux créer, par exemple : une chatte blanche qui marche dans un jardin.");
-            if (byId("voice").checked) speak("Décris-moi la scène que tu veux créer.");
-            return;
-        }
         addMessage("user", question);
-        addMessage("assistant", "Je lance la création de ta vidéo avec LTX-2.5 dans le studio Mia.");
-        window.location.assign("atelier.html?videoPrompt=" + encodeURIComponent(description));
+        const notice = "La création de vidéos est actuellement en construction sur Mia Universe. Elle n'est pas encore disponible.";
+        addMessage("assistant", notice);
+        if (byId("voice").checked) speak(notice);
         return;
     }
 
