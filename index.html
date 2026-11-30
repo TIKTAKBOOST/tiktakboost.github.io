@@ -517,9 +517,6 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
                     aujourd’hui ?
                 </p>
 
-                <button id="hear" type="button">
-                    Tester la voix (message préenregistré)
-                </button>
 
             </div>
 
@@ -1757,8 +1754,6 @@ function greet() {
     greetingAttempted = true;
     speak(greetingText);
 }
-byId("hear").onclick = greet;
-byId("hear").hidden = !globalThis.speechSynthesis;
 async function autoWelcome() {
     if (document.hidden || greetingAttempted || busy || history.length) return;
     greet();
@@ -1773,13 +1768,25 @@ async function autoWelcome() {
         }
     } catch {}
 }
-/* Accueil vocal automatique désactivé à la demande. */
+/* Mia tente de saluer automatiquement à l'arrivée.
+   Si le navigateur bloque la lecture avant une interaction, le premier geste
+   naturel de l'utilisateur relance le bonjour sans bouton de test. */
 function activateWelcome(event) {
-    if (greetingStarted || busy || history.length || !byId("voice").checked ||
-        event.target.closest("button, a, input, summary") || byId("message").value) return;
+    if (greetingAttempted || greetingStarted || busy || history.length ||
+        !byId("voice").checked || event.target.closest("button, a, input, summary") ||
+        byId("message").value) return;
     greet();
 }
+window.addEventListener("load", () => {
+    if (!document.hidden && byId("voice").checked) {
+        setTimeout(() => {
+            if (!greetingAttempted && !greetingStarted && !history.length &&
+                !document.hidden && byId("voice").checked) greet();
+        }, 700);
+    }
+}, { once: true });
 document.addEventListener("click", activateWelcome);
+document.addEventListener("keydown", activateWelcome);
 byId("message").addEventListener("focus", () => {
     if (session || listening) stopMicrophone();
 });
