@@ -1100,7 +1100,17 @@ function speak(content) {
     }
 
     // Do not cancel the speech engine between completed segments.
-    if (currentUtterance) silenceMia();
+    if (currentUtterance) return;
+    clearTimeout(listenTimer);
+    // Suspend recognition while Mia speaks: her own voice must not trigger barge-in.
+    if (recognition) {
+        const old = recognition;
+        recognition = null;
+        old.onend = old.onresult = old.onerror = null;
+        try { old.abort(); } catch {}
+        listening = false;
+        refresh();
+    }
 
     const cleanText = content
         .replace(/(\d)\s*\*\s*(?=\d)/g, "$1 fois ")
@@ -1155,7 +1165,7 @@ function speak(content) {
         animateLips(utterance);
 
         status("Mia te parle…");
-        if (session && !recognition) scheduleListening();
+        // Recognition resumes only after the final spoken segment.
     };
 
     utterance.onboundary = event => {
@@ -1176,7 +1186,7 @@ function speak(content) {
         byId("avatar").classList.remove("speaking");
     resetLips();
 
-        if (streamQueue.length) { playStream(); return; }
+        if (streamQueue.length && !voiceInterrupted) { playStream(); return; }
         reportAvailability();
         if (!busy) scheduleListening();
     };
@@ -1243,7 +1253,7 @@ function scheduleListening() {
 
     clearTimeout(listenTimer);
 
-    if (session) {
+    if (session && !currentUtterance && !speechSynthesis.speaking && !streamQueue.length) {
 
         listenTimer = setTimeout(
             startListening,
@@ -1312,6 +1322,9 @@ function startListening() {
         !session ||
         busy ||
         recognition ||
+        currentUtterance ||
+        speechSynthesis.speaking ||
+        streamQueue.length ||
         !SpeechRecognition
     ) return;
 
