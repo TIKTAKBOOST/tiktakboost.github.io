@@ -1269,7 +1269,7 @@ function startListening() {
 
     rec.lang = "fr-FR";
     rec.interimResults = true;
-    rec.continuous = true;
+    rec.continuous = false;
 
     let pauseTimer = null;
     let transcript = "";
@@ -1317,14 +1317,22 @@ function startListening() {
         byId("message").value =
             transcript.slice(0, 4000);
 
-        endAfterPause();
+        // Une transcription définitive doit déclencher la réponse sans
+        // attendre indéfiniment un nouvel événement de silence Android.
+        const last = event.results[event.results.length - 1];
+        if (last?.isFinal && transcript.trim()) {
+            clearTimeout(pauseTimer);
+            try { rec.stop(); } catch {}
+        } else {
+            endAfterPause();
+        }
     };
 
     rec.onerror = event => {
 
         clearTimeout(pauseTimer);
 
-        if (event.error === "no-speech") return;
+        if (event.error === "no-speech") { status("Je n’ai pas entendu de question. Réessaie."); return; }
 
         stopMicrophone();
 
