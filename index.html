@@ -1873,5 +1873,17 @@ main.mia-home.deck-open>.bridge-view[hidden]{display:none!important}
 main.mia-home.deck-open>.bridge-view iframe{flex:1;min-height:0;height:100%;width:100%;border:0}
 @media(max-width:760px){main.mia-home.deck-open{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:150px minmax(0,1fr)!important;height:calc(100dvh - 62px)!important;min-height:0!important;padding:6px!important;gap:6px!important}main.mia-home.deck-open>#avatar{grid-column:1!important;grid-row:1!important;height:150px!important;min-height:0!important}main.mia-home.deck-open>.bridge-view{grid-column:1!important;grid-row:2!important}}
 </style>
+
+<style id="mia-deck-mobile-overlay-fix">
+/* Secondary pages: show only the selected module, without the home conversation overlay. */
+main.mia-home.deck-open{position:relative!important;display:block!important;width:100%!important;height:calc(100dvh - 65px)!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important}
+main.mia-home.deck-open>#avatar,main.mia-home.deck-open>aside,main.mia-home.deck-open>.studio{display:none!important;visibility:hidden!important}
+main.mia-home.deck-open>.bridge-view{position:relative!important;display:flex!important;flex-direction:column!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important;grid-column:auto!important;grid-row:auto!important}
+main.mia-home.deck-open>.bridge-view[hidden]{display:none!important}
+main.mia-home.deck-open>.bridge-view>header{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:0!important;padding:8px 12px!important}
+main.mia-home.deck-open>.bridge-view>header button{padding:8px 10px;font-size:13px}
+main.mia-home.deck-open>.bridge-view iframe{display:block!important;flex:1 1 auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;border:0!important}
+@media(max-width:760px){main.mia-home.deck-open{height:calc(100dvh - 56px)!important}main.mia-home.deck-open>.bridge-view>header{flex-wrap:wrap}}
+</style>
 </body>
 </html>
