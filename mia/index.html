@@ -372,7 +372,7 @@ body{background:radial-gradient(ellipse at 30% 35%,#172b4c 0,transparent 45%),#0
                 <g class="mia-expression"><image class="mia-clignement" href="/mia-regard.webp" width="1080" height="825"/></g>
             </svg>
             <svg id="lip-frame" x="660" y="423" width="220" height="167" viewBox="0 0 220 167" overflow="hidden">
-                <image href="/mia-levres-v2.webp" width="220" height="1503"/>
+                <image id="mia-lip-sprite" href="/mia-levres-v2.webp" x="0" y="0" width="220" height="1503"/>
             </svg>
         </svg>
 
@@ -915,7 +915,7 @@ function drawLips(frame) {
     const safeFrame = Math.max(0, Math.min(8, Math.round(frame)));
     if (displayedFrame === safeFrame) return;
     displayedFrame = safeFrame;
-    lipSprite.setAttribute("viewBox", "0 " + safeFrame * 167 + " 220 167");
+    byId("mia-lip-sprite").setAttribute("y", String(-safeFrame * 167));
 }
 function resetLips() {
     cancelAnimationFrame(lipFrame);
@@ -925,7 +925,7 @@ function animateLips(utterance) {
     resetLips();
     let last = 0;
     function tick(now) {
-        if (currentUtterance !== utterance || reduceMotion.matches ||
+        if (currentUtterance !== utterance ||
             !byId("avatar").classList.contains("speaking")) {
             resetLips();
             return;
