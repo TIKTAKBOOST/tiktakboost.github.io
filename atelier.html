@@ -376,6 +376,18 @@ renderTimeline();
 #mia-support-dialog{position:fixed;inset:auto 12px 12px auto;z-index:100;width:min(340px,calc(100vw - 24px));max-height:80dvh;overflow:auto;background:#14233a;color:#f4f8ff;border:1px solid #7acfe6;border-radius:16px;box-shadow:0 12px 40px #000b;padding:18px;font:14px/1.5 system-ui}
 #mia-support-dialog[hidden]{display:none}#mia-support-dialog h2{font-size:18px;margin:0 25px 8px 0}#mia-support-dialog a{display:inline-block;padding:9px 12px;border-radius:10px;background:#a8e7f6;color:#102033;text-decoration:none;font-weight:700}#mia-support-close{float:right;background:transparent;border:0;color:white;font-size:24px;cursor:pointer}
 </style>
+<section id="mia-zerogpu" aria-label="Moteur de génération vidéo open source" style="max-width:1180px;margin:12px auto 28px;padding:18px;border:1px solid #455443;border-radius:16px;background:#1a2220;color:#f7f6fc;font:15px/1.5 system-ui">
+<h2 style="margin:0 0 8px;font-size:1.35rem">Génération vidéo IA — CogVideoX sur ZeroGPU</h2>
+<p style="margin:0 0 12px">Un véritable modèle texte-vers-vidéo open source, hébergé sur un GPU partagé. Le service peut être occupé ou limité par quota. Le MP4 est téléchargeable dans le lecteur après génération. Aucun résultat n'est garanti avant la fin du calcul.</p>
+<details id="mia-zerogpu-panel"><summary style="cursor:pointer;font-weight:700;color:#cbff62">Ouvrir le moteur vidéo dans l'atelier</summary>
+<p style="font-size:.9rem">Le moteur est hébergé par un tiers sur Hugging Face, indépendamment de Mia Universe. Il peut demander une connexion et ses quotas s'appliquent.</p>
+<iframe title="Générateur vidéo CogVideoX ZeroGPU" loading="lazy" referrerpolicy="no-referrer" allow="clipboard-write" style="width:100%;height:min(75vh,800px);min-height:480px;border:1px solid #465447;border-radius:12px;background:#14181b" data-src="https://kaidjuric-cogvideox-5b-text-to-video.hf.space/" ></iframe>
+</details>
+<p style="margin:10px 0 0"><a href="https://huggingface.co/spaces/kaidjuric/cogvideox-5b-text-to-video" target="_blank" rel="noopener noreferrer" style="color:#cbff62">Ouvrir directement sur Hugging Face si l'intégration est bloquée</a></p>
+</section>
+<script>
+document.getElementById("mia-zerogpu-panel")?.addEventListener("toggle",function(){if(this.open){const frame=this.querySelector("iframe[data-src]");if(frame){frame.src=frame.dataset.src;frame.removeAttribute("data-src")}}});
+</script>
 <div id="mia-floating-head" aria-label="Mia, avatar animé"><iframe src="index.html?mia-bubble=1" title="Visage animé de Mia" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
 <button id="mia-support-open" type="button">Soutenir Mia</button>
 <section id="mia-support-dialog" role="dialog" aria-modal="false" aria-labelledby="mia-support-title" hidden><button id="mia-support-close" type="button" aria-label="Fermer">×</button><h2 id="mia-support-title">Soutenir Mia Universe</h2><p>Votre soutien est volontaire et contribue au développement de Mia, sans abonnement ni contrepartie.</p><a href="https://www.paypal.com/qrcodes/p2pqrc/DXZNKUAQ7TYGN" target="_blank" rel="noopener noreferrer">Faire un don avec PayPal</a><p>Le paiement s'effectue sur PayPal, qui peut afficher le nom du bénéficiaire.</p></section>
