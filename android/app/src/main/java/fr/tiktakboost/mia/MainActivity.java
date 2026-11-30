@@ -1,5 +1,8 @@
 package fr.tiktakboost.mia;
 import android.Manifest;
+import android.app.AlertDialog;
+import android.provider.Settings;
+import android.content.Context;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.Handler;
@@ -43,6 +46,26 @@ public class MainActivity extends Activity {
  private boolean localRecognition;
  private volatile boolean miaSpeaking;
  private int recognitionFailures;
+
+ private void offerBubble() {
+  if (Build.VERSION.SDK_INT < 23) return;
+  if (Settings.canDrawOverlays(this)) {
+   if (getPreferences(MODE_PRIVATE).getBoolean("bubble_enabled", false))
+    startService(new Intent(this, MiaBubbleService.class));
+   return;
+  }
+  if (getPreferences(MODE_PRIVATE).getBoolean("bubble_prompted", false)) return;
+  getPreferences(MODE_PRIVATE).edit().putBoolean("bubble_prompted", true).apply();
+  new AlertDialog.Builder(this).setTitle("Bulle flottante Mia")
+    .setMessage("Souhaites-tu afficher Mia au-dessus des autres applications ? Cette autorisation ne donne pas accès à leurs données.")
+    .setPositiveButton("Autoriser", (dialog, which) -> {
+     getPreferences(MODE_PRIVATE).edit().putBoolean("bubble_enabled", true).apply();
+     Intent settings = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        Uri.parse("package:" + getPackageName()));
+     startActivity(settings);
+    })
+    .setNegativeButton("Plus tard", (dialog, which) -> {}).show();
+ }
 
  private void releaseMicrophone() {
   microphoneHandler.removeCallbacks(listenAgain);
@@ -253,10 +276,12 @@ public class MainActivity extends Activity {
   });
   setContentView(web);
   web.loadUrl(SITE_URL + "/");
+  offerBubble();
  }
  @Override protected void onResume() {
   super.onResume();
   foreground = true;
+  offerBubble();
   startLiveListening();
  }
  @Override protected void onPause() {
