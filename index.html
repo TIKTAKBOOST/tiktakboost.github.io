@@ -660,7 +660,7 @@ function syncLiveMic() {
 let lastBargePartial = "";
 let bargePartialCount = 0;
 function handleLiveSpeech(kind, value) {
-    if (!liveMicWanted || document.hidden) return;
+    if (!liveMicWanted || document.hidden || busy || currentUtterance || streamQueue.length || performance.now() - lastSpokenAt < 1200) return;
     const heard = normalizeCommand(value).replace(/[^a-z0-9 ]/g, " ").trim();
     if (!heard) return;
     const speaking = Boolean(currentUtterance);
@@ -690,7 +690,7 @@ function handleLiveSpeech(kind, value) {
         lastSpokenAt = performance.now();
         status("Mia t’écoute.");
     }
-    if (kind === "partial-question") return;
+    if (kind === "partial-question" || echo) return;
     lastBargePartial = "";
     bargePartialCount = 0;
     if (stop) return;
@@ -1243,9 +1243,9 @@ function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
     const next = streamQueue.shift();
     // Short utterances avoid mobile speech engines stopping long responses.
-    if (next.length > 110) {
-        let cut = next.lastIndexOf(" ", 110);
-        if (cut < 1) cut = 110;
+    if (next.length > 240) {
+        let cut = next.lastIndexOf(" ", 240);
+        if (cut < 1) cut = 240;
         streamQueue.unshift(next.slice(cut).trim());
         speak(next.slice(0, cut).trim());
     } else {
@@ -1329,11 +1329,13 @@ function speak(content) {
     utterance.lang = "fr-FR";
 
     currentUtterance = utterance;
+    recentSpoken = cleanText;
+    if (recognition) { const old = recognition; recognition = null; old.onend = old.onresult = old.onerror = null; try { old.abort(); } catch {} }
 
     utterance.miaIndex = 0;
 
     utterance.onstart = () => {
-        if (!nativeVoice && session && !recognition) startListening();
+        // Never start recognition while Mia is speaking.
  miaLiveCaption(utterance.text);
 
         if (currentUtterance !== utterance) return;
@@ -1361,7 +1363,7 @@ function speak(content) {
     };
 
     utterance.onend = () => {
-        if (liveVoice) lastSpokenAt = performance.now();
+        lastSpokenAt = performance.now();
 
         if (currentUtterance !== utterance) return;
 
@@ -1458,7 +1460,7 @@ function scheduleListening() {
 
         listenTimer = setTimeout(
             startListening,
-            RESTART_DELAY
+            Math.max(RESTART_DELAY, 1200)
         );
     }
 }
@@ -1528,7 +1530,8 @@ function startListening() {
     if (
         !session ||
         busy ||
-        recognition ||
+        recognition || currentUtterance || streamQueue.length ||
+        performance.now() - lastSpokenAt < 1200 ||
         !SpeechRecognition
     ) return;
 
@@ -2073,6 +2076,7 @@ let greetingStarted = false;
 const greetingText = liveVoice ? "Bonjour, que puis-je faire pour toi aujourd’hui ?" : "Bonjour.";
 byId("greeting").textContent = greetingText;
 function greet() {
+    if (greetingAttempted) return;
     greetingAttempted = true;
     speak(greetingText);
 }
