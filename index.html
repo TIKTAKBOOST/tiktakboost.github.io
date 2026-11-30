@@ -1154,11 +1154,8 @@ function speak(content) {
     const utterance =
         new SpeechSynthesisUtterance(cleanText);
 
-    // Choisir une voix compatible avec la langue de la réponse lorsque possible.
-    const lastQuestion = [...history].reverse().find(m => m.role === "user")?.content || "";
-    const languageHint = /[¿¡ñáéíóú]|\b(hola|gracias|por favor)\b/i.test(lastQuestion) ? "es-ES"
-      : /\b(hello|thank you|please|how are|what is)\b/i.test(lastQuestion) ? "en-US"
-      : "fr-FR";
+    // Mia conserve une voix française, indépendamment des accents du texte.
+    const languageHint = "fr-FR";
     utterance.lang = languageHint;
 
     // Cadence plus naturelle, sans accélération artificielle.
