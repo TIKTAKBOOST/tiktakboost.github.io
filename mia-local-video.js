@@ -11,7 +11,7 @@ if(!prompt){status.textContent='Écris une description de la vidéo.';return}
 if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='Ce navigateur ne permet pas cet export. Essaie Chrome ou Firefox récent.';return}
 const canvas=document.createElement('canvas');canvas.width=540;canvas.height=960;
 const ctx=canvas.getContext('2d');if(!ctx){status.textContent='Canvas non disponible.';return}const stream=canvas.captureStream(24);
-const mime=['video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+const mime=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
 if(!mime){stream.getTracks().forEach(t=>t.stop());status.textContent='Format WebM non pris en charge sur cet appareil.';return}
 btn.disabled=true;status.textContent='Création locale en cours (5 secondes)…';
 const video=byId('mia-local-video'),download=byId('mia-local-download');
@@ -32,10 +32,10 @@ if(t<1)rafId=requestAnimationFrame(frame);
 }
 rec.start(250);rafId=requestAnimationFrame(frame);
 await new Promise(r=>setTimeout(r,duration+350));cancelAnimationFrame(rafId);if(rec.state!=='inactive')rec.stop();await finished;
-const blob=new Blob(chunks,{type:'video/webm'});if(blob.size<1000)throw Error('Fichier vidéo vide');
+const isMp4=rec.mimeType.startsWith('video/mp4');const blob=new Blob(chunks,{type:isMp4?'video/mp4':'video/webm'});if(blob.size<1000)throw Error('Fichier vidéo vide');
 if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(blob);
-video.src=objectUrl;video.hidden=false;video.load();download.href=objectUrl;download.download='mia-universe-animation.webm';download.hidden=false;
-status.textContent='Vidéo animée prête : téléchargement WebM disponible. Ce mode ne génère pas de scènes photoréalistes.';
+video.src=objectUrl;video.hidden=false;video.load();download.href=objectUrl;download.download=isMp4?'mia-universe-animation.mp4':'mia-universe-animation.webm';download.textContent=isMp4?'Télécharger l’animation MP4':'Télécharger l’animation WebM';download.hidden=false;
+status.textContent='Fichier '+(isMp4?'MP4':'WebM')+' enregistré ('+Math.round(blob.size/1024)+' Ko). Vérification de la lecture…';await new Promise((resolve,reject)=>{let done=false;const finish=err=>{if(done)return;done=true;video.onloadedmetadata=null;video.onerror=null;clearTimeout(timeout);err?reject(err):resolve()};const timeout=setTimeout(()=>finish(new Error('Le navigateur ne parvient pas à lire la vidéo générée.')),12000);video.onloadedmetadata=()=>{if(video.videoWidth>0)finish();else finish(new Error('Aucune image vidéo détectée.'))};video.onerror=()=>finish(new Error('Le format vidéo généré est illisible sur ce navigateur.'));if(video.readyState>=1)finish()});status.textContent='Animation '+(isMp4?'MP4':'WebM')+' prête ('+Math.round(blob.size/1024)+' Ko). Le format WebM peut afficher 0:00 sur certains lecteurs Android.';
 if(window.MiaVault?.save)try{await MiaVault.save(blob,'Animation MIA '+new Date().toLocaleString('fr-FR'))}catch{}
 }catch(e){status.textContent='Export impossible : '+(e.message||e)}finally{if(typeof rafId!=='undefined')cancelAnimationFrame(rafId);stream.getTracks().forEach(t=>t.stop());btn.disabled=false}
 });
