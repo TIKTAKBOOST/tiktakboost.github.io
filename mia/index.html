@@ -910,11 +910,12 @@ let voiceContext;
 let voiceMeter;
 let sampleBuffer;
 let lipFrame = 0;
-let displayedFrame = 0;
+let displayedFrame = -1;
 function drawLips(frame) {
-    if (displayedFrame === frame) return;
-    displayedFrame = frame;
-    lipSprite.setAttribute("viewBox", "0 " + frame * 167 + " 220 167");
+    const safeFrame = Math.max(0, Math.min(8, Math.round(frame)));
+    if (displayedFrame === safeFrame) return;
+    displayedFrame = safeFrame;
+    lipSprite.setAttribute("viewBox", "0 " + safeFrame * 167 + " 220 167");
 }
 function resetLips() {
     cancelAnimationFrame(lipFrame);
@@ -983,7 +984,8 @@ async function speakHelene(content){
  if(!chunks.length)throw Error("Audio vide");
  heleneUrl=URL.createObjectURL(new Blob(chunks,{type:"audio/mpeg"}));
  const a=new Audio(heleneUrl);heleneAudio=a;
- if (voiceContext?.state === "running") {
+ if (voiceContext) {
+     if (voiceContext.state === "suspended") await voiceContext.resume().catch(() => {});
      const source = voiceContext.createMediaElementSource(a);
      source.connect(voiceContext.destination);
      voiceMeter = voiceContext.createAnalyser();
