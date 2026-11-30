@@ -445,7 +445,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
          role="img"
          aria-label="Portrait néon animé de Mia">
 
-        <div class="live-top" aria-hidden="true"><span class="live-pill">MIA EN DIRECT</span><span class="live-name">STUDIO IA</span></div><img class="mia-neon mia-fallback" src="mia-regard.webp" alt="Mia, assistante virtuelle" loading="eager" decoding="async"><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
+        <div class="live-top" aria-hidden="true"><span class="live-pill">MIA EN DIRECT</span><span class="live-name">STUDIO IA</span></div><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
         <span id="mia-3d-status" class="mia-3d-status">Chargement de l'avatar 3D…</span>
     </div>
 
@@ -1848,7 +1848,7 @@ if(sessionStorage.getItem('mia-donation-dismissed')!=='1')setTimeout(()=>{if(doc
   if(!root||!host)return;
   try{
     const {TalkingHead}=await import('talkinghead');
-    const head=new TalkingHead(host,{cameraView:'full',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
+    const head=new TalkingHead(host,{cameraView:'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
     await head.showAvatar({url:'https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/avatars/brunette.glb',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
     window.miaTalkingHead=head;
     root.classList.add('mia-3d-active');
@@ -1856,7 +1856,7 @@ if(sessionStorage.getItem('mia-donation-dismissed')!=='1')setTimeout(()=>{if(doc
     if(root.classList.contains('speaking')) { try { head.lookAtCamera(700); head.speakWithHands?.(); } catch {} }
     document.addEventListener('visibilitychange',()=>{try{if(document.hidden)head.stop();else head.start();}catch{}});
   }catch(error){
-    label.textContent='Avatar 3D indisponible : réessaie de charger la page';
+    label.textContent='Le modèle 3D ne s’est pas chargé. Actualise la page pour réessayer.';
     host.replaceChildren();
     console.warn('Avatar 3D indisponible :',error);
   }
