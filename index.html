@@ -543,7 +543,6 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
                 </button>
 
                 <details class="voice-settings"><summary>Réglages de la voix</summary><div class="voice-actions">
-                <button type="button" id="helene-enable">Activer Hélène</button>
                 <button id="stop-voice" type="button">
                     Couper la parole
                 </button>
@@ -1035,11 +1034,8 @@ function animateLips(utterance) {
         if (now - lipLast > 65) {
             lipLast = now;
             let index = (utterance.miaIndex || 0) + Math.floor((now - (wordTime || voiceStart)) / 85);
-            if (heleneAudio && Number.isFinite(heleneAudio.duration) && heleneAudio.duration > 0) {
-                index = Math.floor(utterance.text.length * heleneAudio.currentTime / heleneAudio.duration);
-            }
-            const letter = utterance.text[Math.max(0, Math.min(index, utterance.text.length - 1))] || " ";
-            const paused = heleneAudio && (heleneAudio.paused || heleneAudio.readyState < 3);
+                    const letter = utterance.text[Math.max(0, Math.min(index, utterance.text.length - 1))] || " ";
+            const paused = false;
             let opening = paused || /[mbp\\s.,!?]/i.test(letter) ? 0 : (/[aàâoô]/i.test(letter) ? .75 : .42);
             if (voiceMeter && voiceContext?.state === "running") {
                 voiceMeter.getByteTimeDomainData(sampleBuffer);
@@ -1067,52 +1063,9 @@ function playStream() {
         speak(next);
     }
 }
-let heleneSecret="",heleneAudio=null,heleneAbort=null,heleneUrl=null;
-function stopHelene(){voiceMeter?.disconnect();voiceMeter=null;heleneAbort?.abort();heleneAbort=null;if(heleneAudio){heleneAudio.pause();heleneAudio.miaSource?.disconnect();heleneAudio=null;}if(heleneUrl){URL.revokeObjectURL(heleneUrl);heleneUrl=null;}}
-byId("helene-enable").addEventListener("click",()=>{const v=prompt("Mot de passe privé MIA (pas la clé Inworld)");if(!v)return;heleneSecret=v;
-if (window.AudioContext) {
-    try { voiceContext ||= new AudioContext(); voiceContext.resume().catch(()=>{}); } catch {}
-}
-byId("helene-enable").textContent="Hélène activée";speak("Bonjour, je suis Mia. Je suis prête à discuter avec toi.");});
-async function speakHelene(content){
- silenceMia();
- const clean=String(content).replace(/[*#`]/g,"").trim();
- if(!clean){scheduleListening();return;}
- const u={text:clean,miaIndex:0};currentUtterance=u;
- const controller=new AbortController();heleneAbort=controller;
- try{
- status("Mia prépare sa voix Hélène…");
- const chunks=[];
- const parts=clean.match(/[\s\S]{1,1100}/g)||[];
- for(const part of parts){
- const r=await fetch("https://calm-limit-6000.lespotagersduventouxinfluencen.workers.dev/voice",{method:"POST",headers:{"Content-Type":"application/json","X-Mia-Test":heleneSecret},body:JSON.stringify({text:part}),signal:controller.signal});
- if(!r.ok)throw Error("HTTP "+r.status);
- for(const line of (await r.text()).trim().split(/\r?\n/)){if(!line)continue;const b=JSON.parse(line).result?.audioContent;if(b)chunks.push(Uint8Array.from(atob(b),c=>c.charCodeAt(0)));}
- }
- if(currentUtterance!==u)return;
- if(!chunks.length)throw Error("Audio vide");
- heleneUrl=URL.createObjectURL(new Blob(chunks,{type:"audio/mpeg"}));
- const a=new Audio(heleneUrl);heleneAudio=a;
- if (voiceContext?.state === "running") {
-     const source = voiceContext.createMediaElementSource(a);
-     source.connect(voiceContext.destination);
-     voiceMeter = voiceContext.createAnalyser();
-     voiceMeter.fftSize = 512;
-     sampleBuffer = new Uint8Array(voiceMeter.fftSize);
-     source.connect(voiceMeter);
-     a.miaSource = source;
- }
- a.onplaying=()=>{if(currentUtterance!==u)return;miaLiveCaption(clean);voiceStart=performance.now();wordTime=0;byId("avatar").classList.add("speaking");animateAvatar3D();animateLips(u);status("Mia te parle avec Hélène…");};
- a.onended=()=>{if(currentUtterance!==u)return;silenceMia();if(streamQueue.length){playStream();return;}reportAvailability();if(!busy)scheduleListening();};
- a.onerror=()=>{if(currentUtterance===u){silenceMia();status("Lecture Hélène impossible.");scheduleListening();}};
- await a.play();
- }catch(e){if(currentUtterance!==u)return;silenceMia();heleneSecret="";byId("helene-enable").textContent="Activer Hélène";status("Hélène indisponible : "+e.message+". Voix habituelle rétablie.");speak(content);}
-}
-
 function miaLiveCaption(text){const el=document.getElementById("mia-live-subtitles");if(el)el.textContent=String(text||"").trim().slice(0,240)||"Parle à Mia pour commencer…";}
 function silenceMia() {
  miaLiveCaption("");
- stopHelene();
 
     currentUtterance = null;
 
@@ -1672,7 +1625,6 @@ byId("stop-voice").onclick = () => {
 };
 
 // Raccourci d'interruption : Échap coupe immédiatement la lecture,
-// y compris lorsque la voix distante Hélène est en cours de préparation.
 document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || (!currentUtterance && !streamQueue.length)) return;
     streamQueue = [];
