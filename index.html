@@ -667,9 +667,9 @@ function handleLiveSpeech(kind, value) {
     const ownWords = new Set(own.split(/ +/));
     const distinct = heard.split(/ +/).filter(word => word.length >= 3 && !ownWords.has(word));
     // Ignore Mia's own audio and short, ambiguous fragments during playback.
-    if (speaking && !stop && (own.includes(heard) || distinct.length < 2)) return;
+    if (speaking && !stop && (own.includes(heard) || distinct.length < 3 || heard.length < 18)) return;
     // A verified partial transcript can interrupt Mia without submitting a question.
-    if (speaking && (stop || distinct.length >= 2)) {
+    if (speaking && (stop || (distinct.length >= 3 && heard.length >= 18))) {
         voiceInterrupted = true;
         streamQueue = [];
         silenceMia();
