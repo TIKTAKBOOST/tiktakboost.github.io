@@ -1,0 +1,19 @@
+{
+  "providers": [
+    {
+      "id": "wan",
+      "origin": "https://zerogpu-aoti-wan2-2-fp8da-aoti-faster.hf.space",
+      "enabled": false,
+      "apiName": null,
+      "args": null
+    },
+    {
+      "id": "ltx",
+      "origin": "https://techfreakworm-ltx2-3-studio.hf.space",
+      "enabled": false,
+      "apiName": null,
+      "args": null
+    }
+  ],
+  "note": "Activer uniquement après validation du schéma Gradio, des quotas et des conditions d’accès. Aucun secret dans GitHub."
+}
