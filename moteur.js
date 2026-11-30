@@ -11,10 +11,17 @@ self.onmessage=async ({data})=>{
  notify("thinking");
  const messages=(data.messages||[]).filter(m=>["user","assistant"].includes(m.role)).slice(-6).map(m=>({role:m.role,content:String(m.content).slice(0,3000)}));
  const guidance = "Tu es Mia, assistante conversationnelle de Mia Universe. Réponds exclusivement en français naturel, avec une personnalité calme, attentive, cohérente, précise et concise. Tutoie la personne, sans répéter les salutations. Tu aides à écrire des scénarios, storyboards et prompts pour créer des vidéos. Ne prétends pas avoir généré un fichier vidéo si aucun outil ne l'a fait. N'invente pas de faits récents ni de sources. Si une demande nécessite un outil externe, explique-le clairement.";
- if (messages.length) {
-   const last = messages.at(-1);
-   last.content = guidance + "\n\nMessage de la personne (réponds uniquement en français) : " + last.content;
- }
+ const instructions = (data.messages || [])
+   .filter(message => message.role === "system")
+   .map(message => String(message.content).slice(0, 8000))
+   .join("\n");
+ const last = messages.at(-1);
+ if (last?.role !== "user") throw Error("Question manquante.");
+ last.content = [
+   instructions || guidance,
+   "Pour une demande de code, adapte les étapes au niveau de la personne. Donne le chemin du fichier, un exemple copiable et un test simple. Une hypothèse doit être signalée. Ne prétends pas avoir exécuté le test.",
+   "Message de la personne : " + last.content
+ ].join("\n\n");
  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages,style:"court"}),signal:AbortSignal.timeout(45000)});
  if(!response.ok)throw Error("Service Cloudflare indisponible (HTTP "+response.status+").");
  const result=await response.json();
