@@ -31,7 +31,7 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug assemblePreview
       - name: Verify APK exists
         run: |
           apk=android/app/build/outputs/apk/debug/app-debug.apk
@@ -40,10 +40,24 @@ jobs:
             unzip -p "$apk" "assets/$asset" > "$RUNNER_TEMP/mia-asset"
             cmp "$asset" "$RUNNER_TEMP/mia-asset"
           done
+      - name: Verify the side-by-side APK
+        run: |
+          apk=android/app/build/outputs/apk/preview/app-preview.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/mia-preview-badging"
+          grep -F "package: name='fr.tiktakboost.mia.preview'" "$RUNNER_TEMP/mia-preview-badging"
+          grep -F "application-label:'Mia Essai'" "$RUNNER_TEMP/mia-preview-badging"
+          cp "$apk" "$RUNNER_TEMP/Mia-Essai-1.0.4.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: mia-universe-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mia-Essai-1.0.4
+          path: ${{ runner.temp }}/Mia-Essai-1.0.4.apk
           if-no-files-found: error
 # Rebuild requested after the Mia passenger-seat scene update.
 # Rebuild after full Android mobile layout and Mia Universe header/logo update.
