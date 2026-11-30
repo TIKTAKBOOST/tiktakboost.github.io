@@ -447,6 +447,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
          aria-label="Portrait néon animé de Mia">
 
         <div class="live-top" aria-hidden="true"><span class="live-pill">MIA EN DIRECT</span><span class="live-name">STUDIO IA</span></div><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
+        <img class="mia-fallback mia-android-portrait" src="mia-neon.webp" alt="" hidden>
         <span id="mia-3d-status" class="mia-3d-status">Chargement de l'avatar 3D…</span>
     </div>
 
@@ -525,6 +526,10 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
         <div class="controls">
 
+            <div id="android-connection" hidden>
+                <span id="android-connection-state" role="status"></span>
+                <button id="android-connection-toggle" type="button"></button>
+            </div>
             <p id="status" role="status">
                 Initialisation de Mia…
             </p>
@@ -614,14 +619,55 @@ let activeLine = 0;
 let attachedText = "";
 let lastReply = "";
 function showFiles(connected) {
-    byId("mia-files").hidden = !(connected && nativeVoice && navigator.onLine);
+    miaConnected = Boolean(connected);
+    if (!nativeVoice) return;
+
+    const available = networkAllowed && navigator.onLine;
+    byId("mia-files").hidden = !(miaConnected && available);
+    byId("attach-text").disabled = busy;
+    byId("save-answer").disabled = busy || !lastReply;
+    byId("android-connection-state").textContent = available
+        ? (miaConnected ? "Mia est connectée" : "Réseau disponible")
+        : "Mia est hors ligne";
+    byId("android-connection-toggle").textContent = networkAllowed ? "Passer hors ligne" : "Se reconnecter";
+    byId("avatar").querySelector(".live-pill").textContent = miaConnected && available
+        ? "MIA CONNECTÉE" : "MIA UNIVERSE";
 }
-window.addEventListener("offline", () => showFiles(false));
+let miaConnected = false;
+let networkAllowed = true;
+const connectionKey = "mia.android.connection-disabled";
+if (nativeVoice) {
+    try { networkAllowed = localStorage.getItem(connectionKey) !== "true"; } catch {}
+    byId("android-connection").hidden = false;
+    byId("android-connection-toggle").onclick = () => {
+        networkAllowed = !networkAllowed;
+        try { localStorage.setItem(connectionKey, String(!networkAllowed)); } catch {}
+        if (!networkAllowed) disconnectMia();
+        else reportAvailability();
+    };
+}
+function disconnectMia() {
+    showFiles(false);
+    if (!nativeVoice) return;
+    if (pending) {
+        clearTimeout(responseTimer);
+        engine?.terminate();
+        engine = null;
+        ready = false;
+        loading = false;
+        const request = pending;
+        pending = null;
+        request.reject(new Error("Mia est hors ligne. Ton message reste dans la zone de saisie."));
+    }
+    reportAvailability();
+}
+window.addEventListener("offline", disconnectMia);
+window.addEventListener("online", reportAvailability);
 window.miaAndroidEvent = (kind, value) => {
     if (kind === "question" && value.trim() && !busy) {
         byId("message").value = value;
         byId("composer").requestSubmit();
-    } else if (kind === "file") {
+    } else if (kind === "file" && miaConnected && networkAllowed && navigator.onLine) {
         if (!value.trim() || value.includes("\0") || value.length > 2400) {
             status("Choisis un texte UTF-8 de 2 400 caractères maximum.");
             return;
@@ -729,6 +775,7 @@ function refresh() {
     byId("avatar").dataset.state=busy?"thinking":listening?"listening":"idle";
 
     byId("send").disabled = busy || listening;
+    if (nativeVoice) showFiles(miaConnected);
 
     byId("reset").disabled = busy;
 
@@ -751,7 +798,9 @@ function reportAvailability() {
 
     if (busy) return;
 
-    if (loading) {
+    if (nativeVoice && (!networkAllowed || !navigator.onLine)) {
+        status("Tu peux relire ta conversation. Reconnecte Mia pour lui envoyer un message.");
+    } else if (loading) {
         status("Mia charge son intelligence artificielle…");
     } else if (ready) {
         status("Mia est prête (" + "Cloudflare" + ").");
@@ -873,6 +922,7 @@ function createEngine() {
     };
 
     engine.onerror = () => {
+        showFiles(false);
         clearTimeout(responseTimer);
 
         engine?.terminate();
@@ -1582,6 +1632,10 @@ byId("composer").onsubmit = async event => {
     const question = input.value.trim();
 
     if (!question || busy || listening) return;
+    if (nativeVoice && (!networkAllowed || !navigator.onLine)) {
+        reportAvailability();
+        return;
+    }
 
     input.value = "";
 
@@ -1750,7 +1804,7 @@ byId("reset").onclick = () => {
 
     history = [];
     saveHistory();
-    attachedText = ""; lastReply = ""; byId("attachment-info").textContent = ""; showFiles(false);
+    attachedText = ""; lastReply = ""; byId("attachment-info").textContent = "";
 
     document.querySelectorAll(".bubble")
         .forEach(bubble => bubble.remove());
@@ -1996,7 +2050,7 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
   if(!root||!host)return;
   try{
     const {TalkingHead}=await import('talkinghead');
-    const head=new TalkingHead(host,{cameraView:'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
+    const head=new TalkingHead(host,{cameraView: navigator.userAgent.includes('MiaAndroidApp/1.0') ? 'upper' : 'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
     await head.showAvatar({url:'https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/avatars/brunette.glb',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
     window.miaTalkingHead=head;
     root.classList.add('mia-3d-active');
@@ -2004,7 +2058,8 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
     if(root.classList.contains('speaking')) { try { head.lookAtCamera(700); head.speakWithHands?.(); } catch {} }
     document.addEventListener('visibilitychange',()=>{try{if(document.hidden)head.stop();else head.start();}catch{}});
   }catch(error){
-    label.textContent='Le modèle 3D ne s’est pas chargé. Actualise la page pour réessayer.';
+    if (navigator.userAgent.includes('MiaAndroidApp/1.0')) label.hidden = true;
+    else label.textContent='Le modèle 3D ne s’est pas chargé. Actualise la page pour réessayer.';
     host.replaceChildren();
     console.warn('Avatar 3D indisponible :',error);
   }
@@ -2296,6 +2351,123 @@ body.mia-android-app main.mia-home:not(.deck-open)>.studio #message{font-size:16
  body.mia-android-app main.mia-home:not(.deck-open){
   grid-template-rows:minmax(145px,34svh) minmax(210px,1fr)!important;
   height:calc(100svh - 54px)!important;
+ }
+}
+#avatar .mia-android-portrait[hidden]{display:none}
+body.mia-android-app #avatar .mia-android-portrait{
+ display:block;z-index:2;object-position:70% 40%;filter:drop-shadow(0 10px 24px #000b)
+}
+body.mia-android-app #avatar .mia-3d-host{left:10%;width:90%}
+body.mia-android-app #avatar::before{
+ background:
+   radial-gradient(ellipse at 68% 61%,#28394a 0 25%,transparent 26%),
+   linear-gradient(106deg,transparent 11%,#0a111d 11.5% 14%,transparent 15%),
+   linear-gradient(180deg,#141f31,#334b64 52%,#1a2636 53%);
+}
+body.mia-android-app #avatar::after{
+ height:20%;
+ background:linear-gradient(180deg,#80bdd0 0 1px,#202d3b 2px,#0b111c 45%,#111b29);
+}
+body.mia-android-app .studio>.controls{background:#121c2c}
+body.mia-android-app .studio>.bar{border-bottom:1px solid #8ec9ef2e}
+#android-connection:not([hidden]){
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ margin-bottom:5px;font-size:12px;color:#c5dcef;
+}
+#android-connection button{padding:6px 9px;border-radius:8px;font-size:12px}
+#mia-files:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+#mia-files button{padding:6px 8px;font-size:12px;border-radius:8px}
+#attachment-info{font-size:12px}
+body.mia-android-app {
+ color-scheme:dark;
+ background:#0a0f18!important;
+ color:#f2f6fc;
+ font-family:system-ui,sans-serif;
+ --mia-surface:#141e2d;
+ --mia-line:#2c3d53;
+ --mia-accent:#92e7e1;
+}
+body.mia-android-app .site-header {
+ background:#101824!important;
+ border-bottom:1px solid var(--mia-line)!important;
+ box-shadow:none;
+}
+body.mia-android-app .site-header::before{display:none}
+body.mia-android-app .brand .accent{color:var(--mia-accent)}
+body.mia-android-app .brand .portrait-mark{
+ border:1px solid #67b7b7;
+ background:radial-gradient(circle at 34% 30%,#bbfaf1,#32646f 54%,#142c44 73%);
+}
+body.mia-android-app main.mia-home:not(.deck-open){
+ max-width:860px;
+ margin-inline:auto!important;
+ padding:10px!important;
+ gap:10px!important;
+ grid-template-rows:minmax(145px,36svh) minmax(250px,1fr)!important;
+}
+body.mia-android-app #avatar .live-pill{
+ background:#111e2be8;
+ border:1px solid #6faeac70;
+ color:#bef3ee;
+ font-size:10px;
+ letter-spacing:.08em;
+}
+body.mia-android-app #avatar .live-name{display:none}
+body.mia-android-app #avatar .live-subtitles{
+ background:#101825e8;
+ border-color:#60758d;
+ color:#f0f7ff;
+}
+body.mia-android-app .mia-home .studio{
+ background:#101824;
+ border:1px solid var(--mia-line);
+ box-shadow:0 12px 30px #0004;
+}
+body.mia-android-app .studio .bubble{
+ background:#1b2a3e;
+ color:#eaf1f9;
+ border:1px solid #2d435f;
+ border-radius:14px 14px 14px 4px;
+ overflow-wrap:anywhere;
+}
+body.mia-android-app .studio .bubble.user{
+ background:#1f414a;
+ border-color:#38616a;
+ border-radius:14px 14px 4px 14px;
+}
+body.mia-android-app .studio .bubble strong{color:#b4d7e5}
+body.mia-android-app .studio button,
+body.mia-android-app .studio textarea{
+ background:#1a293b;
+ color:#edf5fd;
+ border:1px solid #3b5068;
+ border-radius:10px;
+}
+body.mia-android-app .studio #send{
+ background:var(--mia-accent);
+ color:#10272d;
+ border-color:transparent;
+ font-weight:750;
+}
+body.mia-android-app .studio #mic{
+ background:#213c51;
+ border-color:#507589;
+ color:#d5f8fa;
+ font-weight:650;
+}
+body.mia-android-app .studio #status{color:#acbed1}
+body.mia-android-app .studio .voice-settings{color:#b7c9dc;margin:3px 0 7px}
+body.mia-android-app .studio input[type=checkbox]{accent-color:var(--mia-accent)}
+body.mia-android-app .studio button:disabled{opacity:.48}
+body.mia-android-app .studio button:focus-visible,
+body.mia-android-app .studio textarea:focus-visible{outline-color:var(--mia-accent)}
+body.mia-android-app:has(#message:focus) main.mia-home:not(.deck-open){
+ grid-template-rows:minmax(82px,24svh) minmax(250px,1fr)!important;
+}
+@media (max-height:560px){
+ body.mia-android-app main.mia-home:not(.deck-open){
+  grid-template-rows:minmax(72px,19svh) minmax(250px,1fr)!important;
+  padding:5px!important;gap:5px!important;
  }
 }
 </style>
