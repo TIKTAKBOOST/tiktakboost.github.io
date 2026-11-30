@@ -657,19 +657,34 @@ function syncLiveMic() {
     if (error) status(error);
     refresh();
 }
+let pendingVoiceQuestion = "";
+let lastBargePartial = "";
+let bargePartialCount = 0;
 function handleLiveSpeech(kind, value) {
     if (!liveMicWanted || document.hidden) return;
     const heard = normalizeCommand(value).replace(/[^a-z0-9 ]/g, " ").trim();
     if (!heard) return;
-    const own = normalizeCommand(recentSpoken || "").replace(/[^a-z0-9 ]/g, " ");
     const speaking = Boolean(currentUtterance);
+    const ownSpeech = [recentSpoken || "", currentUtterance?.text || ""]
+        .map(t => normalizeCommand(t).replace(/[^a-z0-9 ]/g, " ").trim());
+    const words = heard.split(/ +/).filter(w => w.length >= 3);
+    const echo = ownSpeech.some(own => {
+        if (!own) return false;
+        if (own.includes(heard)) return true;
+        const spokenWords = new Set(own.split(/ +/));
+        return words.length > 0 && words.filter(w => spokenWords.has(w)).length / words.length >= 0.65;
+    });
     const stop = /^(mia +)?(stop|silence|arrete|attends|tais toi)( de parler)?$/.test(heard);
-    const ownWords = new Set(own.split(/ +/));
-    const distinct = heard.split(/ +/).filter(word => word.length >= 3 && !ownWords.has(word));
-    // Ignore Mia's own audio and short, ambiguous fragments during playback.
-    if (speaking && !stop && (own.includes(heard) || distinct.length < 3 || heard.length < 18)) return;
-    // A verified partial transcript can interrupt Mia without submitting a question.
-    if (speaking && (stop || (distinct.length >= 3 && heard.length >= 18))) {
+    if (speaking) {
+        if (echo) { lastBargePartial = ""; bargePartialCount = 0; return; }
+        const clearSpeech = words.length >= 4 && heard.length >= 24;
+        if (!stop && !clearSpeech) return;
+        if (kind === "partial-question" && !stop) {
+            const overlap = lastBargePartial && (heard.includes(lastBargePartial) || lastBargePartial.includes(heard));
+            bargePartialCount = overlap ? bargePartialCount + 1 : 1;
+            lastBargePartial = heard;
+            if (bargePartialCount < 2) return;
+        }
         voiceInterrupted = true;
         streamQueue = [];
         silenceMia();
@@ -677,18 +692,20 @@ function handleLiveSpeech(kind, value) {
         status("Mia t’écoute.");
     }
     if (kind === "partial-question") return;
+    lastBargePartial = "";
+    bargePartialCount = 0;
     if (stop) return;
-    // Do not submit while another answer is being generated.
-    if (busy) {
-        byId("message").value = value.slice(0, 4000);
-        status("Question transcrite. Attends la fin de la réponse en cours.");
-        return;
-    }
     const input = byId("message");
     if (document.activeElement === input && input.value.trim()) return;
+    if (busy) {
+        pendingVoiceQuestion = value.slice(0, 4000);
+        status("Question reçue. Mia répondra dès qu’elle sera disponible.");
+        return;
+    }
     input.value = value.slice(0, 4000);
     byId("composer").requestSubmit();
 }
+
 let miaConnected = false;
 let networkAllowed = true;
 const connectionKey = "mia.android.connection-disabled";
