@@ -1885,5 +1885,19 @@ main.mia-home.deck-open>.bridge-view>header button{padding:8px 10px;font-size:13
 main.mia-home.deck-open>.bridge-view iframe{display:block!important;flex:1 1 auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;border:0!important}
 @media(max-width:760px){main.mia-home.deck-open{height:calc(100dvh - 56px)!important}main.mia-home.deck-open>.bridge-view>header{flex-wrap:wrap}}
 </style>
+
+<style id="mia-head-only-interface">
+/* Mia remains animated and speaking; the entire visible conversation panel is removed. */
+main.mia-home>.studio{display:none!important}
+main.mia-home:not(.deck-open){display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center!important;width:100%!important;min-height:0!important;height:calc(100dvh - 65px)!important;max-height:none!important;overflow:hidden!important;padding:0!important;gap:0!important}
+main.mia-home:not(.deck-open)>#avatar{display:block!important;flex:1 1 auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;overflow:hidden!important}
+main.mia-home:not(.deck-open)>aside{display:none!important}
+/* Secondary pages show Mia's face beside the actual module, never the dialogue. */
+main.mia-home.deck-open{display:grid!important;grid-template-columns:minmax(0,230px) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;height:calc(100dvh - 65px)!important;min-height:0!important;overflow:hidden!important;gap:8px!important;padding:8px!important}
+main.mia-home.deck-open>#avatar{display:block!important;visibility:visible!important;grid-column:1!important;grid-row:1!important;position:relative!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;overflow:hidden!important}
+main.mia-home.deck-open>.bridge-view{display:flex!important;grid-column:2!important;grid-row:1!important;min-width:0!important;min-height:0!important;width:100%!important;height:100%!important;overflow:hidden!important}
+main.mia-home.deck-open>.bridge-view[hidden]{display:none!important}
+@media(max-width:760px){main.mia-home.deck-open{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:clamp(110px,22svh,180px) minmax(0,1fr)!important;height:calc(100dvh - 56px)!important;padding:4px!important;gap:4px!important}main.mia-home.deck-open>#avatar{grid-column:1!important;grid-row:1!important;height:100%!important;min-height:0!important}main.mia-home.deck-open>.bridge-view{grid-column:1!important;grid-row:2!important}main.mia-home:not(.deck-open){height:calc(100dvh - 56px)!important}}
+</style>
 </body>
 </html>
