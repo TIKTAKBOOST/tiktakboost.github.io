@@ -1862,5 +1862,16 @@ if(sessionStorage.getItem('mia-donation-dismissed')!=='1')setTimeout(()=>{if(doc
   }
 })();
 </script>
+
+<style id="mia-secondary-page-layout-fix">
+/* In secondary modules, keep Mia's 3D portrait but hide the home chat/microphone panel. */
+main.mia-home.deck-open{display:grid!important;grid-template-columns:minmax(0,280px) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;gap:12px!important;max-width:none!important;width:100%!important;height:calc(100dvh - 100px)!important;min-height:440px!important;overflow:hidden!important;padding:12px!important}
+main.mia-home.deck-open>.studio,main.mia-home.deck-open>aside{display:none!important}
+main.mia-home.deck-open>#avatar{display:block!important;grid-column:1!important;grid-row:1!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;overflow:hidden!important}
+main.mia-home.deck-open>.bridge-view{display:flex!important;flex-direction:column;grid-column:2!important;grid-row:1!important;min-width:0;min-height:0;height:100%;overflow:hidden}
+main.mia-home.deck-open>.bridge-view[hidden]{display:none!important}
+main.mia-home.deck-open>.bridge-view iframe{flex:1;min-height:0;height:100%;width:100%;border:0}
+@media(max-width:760px){main.mia-home.deck-open{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:150px minmax(0,1fr)!important;height:calc(100dvh - 62px)!important;min-height:0!important;padding:6px!important;gap:6px!important}main.mia-home.deck-open>#avatar{grid-column:1!important;grid-row:1!important;height:150px!important;min-height:0!important}main.mia-home.deck-open>.bridge-view{grid-column:1!important;grid-row:2!important}}
+</style>
 </body>
 </html>
