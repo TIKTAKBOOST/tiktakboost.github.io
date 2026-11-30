@@ -1305,6 +1305,10 @@ function startListening() {
         }, SILENCE_DELAY);
     }
 
+    rec.onstart = () => status("Reconnaissance vocale démarrée. Parle maintenant.");
+    rec.onaudiostart = () => status("Microphone connecté. Mia attend ta voix.");
+    rec.onsoundstart = () => status("Un son est détecté. Mia essaie de reconnaître les mots.");
+
     rec.onspeechstart = () => {
 
         clearTimeout(pauseTimer);
@@ -1351,11 +1355,15 @@ function startListening() {
 
         stopMicrophone();
 
-        status(
-            event.error === "not-allowed"
-            ? "Autorise le microphone dans ton navigateur."
-            : "Microphone indisponible."
-        );
+        const details = {
+            "not-allowed": "Accès au microphone refusé. Autorise-le dans les paramètres du site.",
+            "service-not-allowed": "Service de reconnaissance vocale refusé par le navigateur.",
+            "audio-capture": "Aucun microphone utilisable n'a été trouvé.",
+            "network": "Le service de reconnaissance vocale est inaccessible (réseau ou navigateur).",
+            "language-not-supported": "La reconnaissance du français n'est pas prise en charge.",
+            "aborted": "Reconnaissance vocale interrompue."
+        };
+        status(details[event.error] || "Erreur du microphone : " + event.error);
     };
 
     rec.onend = () => {
