@@ -915,7 +915,7 @@ let lipFrame = 0;
 let lipAmount = 0;
 let lipLast = 0;
 function setAvatarMouth(amount) {
-    lipAmount = Math.max(0, Math.min(1, amount));
+    lipAmount = Math.max(0, Math.min(0.28, amount * 0.35));
     const head = window.miaTalkingHead;
     const scene = head?.scene || head?.avatar || head?.model;
     if (!scene?.traverse) return;
