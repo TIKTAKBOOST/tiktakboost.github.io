@@ -940,7 +940,7 @@ function animateLips(utterance) {
             const paused = heleneAudio && (heleneAudio.paused || heleneAudio.readyState < 3);
             const opening = paused || /[mbp\s.,!?]/i.test(letter) ? 0 :
                 (0.55 + 0.45 * Math.sin(now / 60)) * (/[aàâoô]/i.test(letter) ? 8 : 5);
-            if (voiceMeter && voiceContext.state === "running") {
+            if (heleneAudio && !heleneAudio.paused && voiceMeter && voiceContext?.state === "running") {
                 voiceMeter.getByteTimeDomainData(sampleBuffer);
                 let energy = 0;
                 for (const value of sampleBuffer) energy += ((value - 128) / 128) ** 2;
