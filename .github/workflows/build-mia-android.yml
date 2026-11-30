@@ -42,3 +42,4 @@ jobs:
           if-no-files-found: error
 # Rebuild requested after the Mia passenger-seat scene update.
 # Rebuild after full Android mobile layout and Mia Universe header/logo update.
+# Rebuild Android with the Mia-only home screen.
