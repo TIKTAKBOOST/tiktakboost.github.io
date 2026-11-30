@@ -349,6 +349,12 @@ body{background:radial-gradient(ellipse at 30% 35%,#172b4c 0,transparent 45%),#0
 
 #avatar .mia-3d-status{position:absolute;z-index:6;left:12px;top:12px;font-size:12px;color:#d6edff;background:#091528b8;border-radius:8px;padding:5px 8px}
 #avatar.mia-3d-active .mia-3d-status{display:none}
+
+/* Mia plein pied : scène sans cadre, responsive */
+.mia-home .avatar,.mia-home:not(.deck-open) .avatar{height:clamp(560px,78svh,900px);min-height:560px;max-height:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;background:transparent;overflow:hidden}
+.mia-home .avatar:before,.mia-home .avatar:after{display:none}
+#avatar .mia-3d-host{inset:0;width:100%;height:100%}
+@media(max-width:760px){.mia-home:not(.deck-open) .avatar,.mia-home .avatar{height:clamp(440px,65svh,720px);min-height:440px}.mia-home{grid-template-columns:minmax(0,1fr)}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186/build/three.module.js/+esm","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186/examples/jsm/","talkinghead":"https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/modules/talkinghead.mjs"}}</script></head>
 
@@ -915,7 +921,7 @@ let lipFrame = 0;
 let lipAmount = 0;
 let lipLast = 0;
 function setAvatarMouth(amount) {
-    lipAmount = Math.max(0, Math.min(0.28, amount * 0.35));
+    lipAmount = Math.max(0, Math.min(0.20, amount * 0.25));
     const head = window.miaTalkingHead;
     const scene = head?.scene || head?.avatar || head?.model;
     if (!scene?.traverse) return;
@@ -1712,7 +1718,7 @@ const initialDeck=new URLSearchParams(location.search).get("module");if(initialD
   if(!root||!host)return;
   try{
     const {TalkingHead}=await import('talkinghead');
-    const head=new TalkingHead(host,{cameraView:'upper',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
+    const head=new TalkingHead(host,{cameraView:'full',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
     await head.showAvatar({url:'https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/avatars/brunette.glb',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
     window.miaTalkingHead=head;
     root.classList.add('mia-3d-active');
