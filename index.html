@@ -377,16 +377,6 @@ body{background:radial-gradient(ellipse at 30% 35%,#172b4c 0,transparent 45%),#0
          role="img"
          aria-label="Portrait néon animé de Mia">
 
-        <svg class="mia-neon" viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <image href="/mia-neon.webp" width="1536" height="1024"/>
-            <svg x="600" y="200" width="360" height="165" viewBox="0 0 360 165" overflow="hidden">
-                <g class="mia-expression"><image class="mia-clignement" href="/mia-regard.webp" width="1080" height="825"/></g>
-            </svg>
-            <svg id="lip-frame" x="660" y="423" width="220" height="167" viewBox="0 0 220 167" overflow="hidden">
-                <image href="/mia-levres-v2.webp" width="220" height="1503"/>
-            </svg>
-        </svg>
-
         <div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div>
         <span id="mia-3d-status" class="mia-3d-status">Chargement de l'avatar 3D…</span>
     </div>
@@ -917,59 +907,62 @@ function addMessage(role, content) {
 
 
 
-const lipSprite = byId("lip-frame");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let voiceContext;
 let voiceMeter;
 let sampleBuffer;
 let lipFrame = 0;
-let displayedFrame = 0;
-function drawLips(frame) {
-    if (displayedFrame === frame) return;
-    displayedFrame = frame;
-    lipSprite.setAttribute("viewBox", "0 " + frame * 167 + " 220 167");
+let lipAmount = 0;
+let lipLast = 0;
+function setAvatarMouth(amount) {
+    lipAmount = Math.max(0, Math.min(1, amount));
+    const head = window.miaTalkingHead;
+    const scene = head?.scene || head?.avatar || head?.model;
+    if (!scene?.traverse) return;
+    scene.traverse(node => {
+        if (!node.morphTargetDictionary || !node.morphTargetInfluences) return;
+        for (const [name, index] of Object.entries(node.morphTargetDictionary)) {
+            if (/^(jawOpen|mouthOpen|viseme_aa|viseme_A)$/i.test(name)) {
+                node.morphTargetInfluences[index] = lipAmount;
+            }
+        }
+    });
 }
 function resetLips() {
     cancelAnimationFrame(lipFrame);
-    drawLips(0);
+    lipFrame = 0;
+    setAvatarMouth(0);
 }
 function animateAvatar3D() {
     const head = window.miaTalkingHead;
     if (!head) return;
-    try {
-        head.lookAtCamera(700);
-        if (typeof head.speakWithHands === "function") head.speakWithHands();
-    } catch (error) {
-        console.warn("Animation 3D indisponible", error);
+    try { head.lookAtCamera?.(700); } catch (error) {
+        console.warn("Regard 3D indisponible", error);
     }
 }
 function animateLips(utterance) {
     resetLips();
-    let last = 0;
     function tick(now) {
-        if (currentUtterance !== utterance || reduceMotion.matches ||
-            !byId("avatar").classList.contains("speaking")) {
+        if (currentUtterance !== utterance || !byId("avatar").classList.contains("speaking")) {
             resetLips();
             return;
         }
-        if (now - last >= 48) {
-            last = now;
+        if (now - lipLast > 65) {
+            lipLast = now;
             let index = (utterance.miaIndex || 0) + Math.floor((now - (wordTime || voiceStart)) / 85);
             if (heleneAudio && Number.isFinite(heleneAudio.duration) && heleneAudio.duration > 0) {
                 index = Math.floor(utterance.text.length * heleneAudio.currentTime / heleneAudio.duration);
             }
-            const letter = utterance.text[Math.min(index, utterance.text.length - 1)] || " ";
+            const letter = utterance.text[Math.max(0, Math.min(index, utterance.text.length - 1))] || " ";
             const paused = heleneAudio && (heleneAudio.paused || heleneAudio.readyState < 3);
-            const opening = paused || /[mbp\s.,!?]/i.test(letter) ? 0 :
-                (0.55 + 0.45 * Math.sin(now / 60)) * (/[aàâoô]/i.test(letter) ? 8 : 5);
-            if (voiceMeter && voiceContext.state === "running") {
+            let opening = paused || /[mbp\\s.,!?]/i.test(letter) ? 0 : (/[aàâoô]/i.test(letter) ? .75 : .42);
+            if (voiceMeter && voiceContext?.state === "running") {
                 voiceMeter.getByteTimeDomainData(sampleBuffer);
                 let energy = 0;
                 for (const value of sampleBuffer) energy += ((value - 128) / 128) ** 2;
-                drawLips(paused ? 0 : Math.min(8, Math.round(Math.sqrt(energy / sampleBuffer.length) * 44)));
-            } else {
-                drawLips(Math.round(opening));
+                opening = paused ? 0 : Math.min(1, Math.sqrt(energy / sampleBuffer.length) * 6);
             }
+            setAvatarMouth(reduceMotion.matches ? 0 : opening * (.85 + .15 * Math.sin(now / 75)));
         }
         lipFrame = requestAnimationFrame(tick);
     }
@@ -1723,10 +1716,11 @@ const initialDeck=new URLSearchParams(location.search).get("module");if(initialD
     await head.showAvatar({url:'https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/avatars/brunette.glb',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
     window.miaTalkingHead=head;
     root.classList.add('mia-3d-active');
+
     if(root.classList.contains('speaking')) { try { head.lookAtCamera(700); head.speakWithHands?.(); } catch {} }
     document.addEventListener('visibilitychange',()=>{try{if(document.hidden)head.stop();else head.start();}catch{}});
   }catch(error){
-    label.textContent='Avatar classique conservé (3D indisponible)';
+    label.textContent='Avatar 3D indisponible : réessaie de charger la page';
     host.replaceChildren();
     console.warn('Avatar 3D indisponible :',error);
   }
