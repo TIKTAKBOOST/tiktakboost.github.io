@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
   web.setWebViewClient(new WebViewClient());
   web.setWebChromeClient(new WebChromeClient() {
    @Override public void onPermissionRequest(PermissionRequest request) {
-    if (!"https://tiktakboost.github.io".equals(request.getOrigin().toString())) { request.deny(); return; }
+    if (!"https://miauniverse.github.io".equals(request.getOrigin().toString())) { request.deny(); return; }
     if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { request.deny(); return; }
     for (String resource : request.getResources()) {
      if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) { runOnUiThread(() -> request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE})); return; }
@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
    }
   });
   setContentView(web);
-  web.loadUrl("https://tiktakboost.github.io/mia/");
+  web.loadUrl("https://miauniverse.github.io/mia/");
  }
  @Override public void onBackPressed() { if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }
  @Override protected void onDestroy(){ web.destroy(); super.onDestroy(); }
