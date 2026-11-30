@@ -933,6 +933,16 @@ function resetLips() {
     cancelAnimationFrame(lipFrame);
     drawLips(0);
 }
+function animateAvatar3D() {
+    const head = window.miaTalkingHead;
+    if (!head) return;
+    try {
+        head.lookAtCamera(700);
+        if (typeof head.speakWithHands === "function") head.speakWithHands();
+    } catch (error) {
+        console.warn("Animation 3D indisponible", error);
+    }
+}
 function animateLips(utterance) {
     resetLips();
     let last = 0;
@@ -1005,7 +1015,7 @@ async function speakHelene(content){
      source.connect(voiceMeter);
      a.miaSource = source;
  }
- a.onplaying=()=>{if(currentUtterance!==u)return;voiceStart=performance.now();wordTime=0;byId("avatar").classList.add("speaking");animateLips(u);status("Mia te parle avec Hélène…");};
+ a.onplaying=()=>{if(currentUtterance!==u)return;voiceStart=performance.now();wordTime=0;byId("avatar").classList.add("speaking");animateAvatar3D();animateLips(u);status("Mia te parle avec Hélène…");};
  a.onended=()=>{if(currentUtterance!==u)return;silenceMia();if(streamQueue.length){playStream();return;}reportAvailability();if(!busy)scheduleListening();};
  a.onerror=()=>{if(currentUtterance===u){silenceMia();status("Lecture Hélène impossible.");scheduleListening();}};
  await a.play();
@@ -1102,6 +1112,7 @@ function speak(content) {
         wordTime = 0;
 
         byId("avatar").classList.add("speaking");
+        animateAvatar3D();
         animateLips(utterance);
 
         status("Mia te parle…");
@@ -1689,8 +1700,9 @@ const initialDeck=new URLSearchParams(location.search).get("module");if(initialD
     const {TalkingHead}=await import('talkinghead');
     const head=new TalkingHead(host,{cameraView:'upper',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
     await head.showAvatar({url:'https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/avatars/brunette.glb',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
-    root.classList.add('mia-3d-active');
     window.miaTalkingHead=head;
+    root.classList.add('mia-3d-active');
+    if(root.classList.contains('speaking')) { try { head.lookAtCamera(700); head.speakWithHands?.(); } catch {} }
     document.addEventListener('visibilitychange',()=>{try{if(document.hidden)head.stop();else head.start();}catch{}});
   }catch(error){
     label.textContent='Avatar classique conservé (3D indisponible)';
