@@ -1386,7 +1386,7 @@ function startListening() {
     rec.onsoundstart = () => status("Un son est détecté. Mia essaie de reconnaître les mots.");
 
     rec.onspeechstart = () => {
-        if (currentUtterance) { streamQueue = []; voiceInterrupted = true; silenceMia(); }
+        // Ne jamais interrompre Mia sur un simple événement acoustique.
         status("Voix détectée. Mia transcrit ta question…");
 
         clearTimeout(pauseTimer);
@@ -1406,6 +1406,30 @@ function startListening() {
             event.results,
             result => result[0].transcript
         ).join(" ").trim();
+
+        if (currentUtterance) {
+            const words = t => normalizeCommand(t).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+            const heard = words(transcript);
+            const own = words(currentUtterance.text || "");
+            const ownSet = new Set(own);
+            const novel = heard.filter(w => !ownSet.has(w));
+            const command = /^(mia )?(stop|silence|tais toi|arrete|arrete de parler)$/.test(words(transcript).join(" "));
+            const echo = own.join(" ").includes(heard.join(" "));
+            const final = event.results[event.results.length - 1].isFinal;
+            if (!heard.length || echo || (!command && !(final && heard.length >= 3 && novel.length >= 2))) {
+                transcript = "";
+                return;
+            }
+            streamQueue = [];
+            voiceInterrupted = true;
+            silenceMia();
+            if (command) {
+                transcript = "";
+                byId("message").value = "";
+                try { rec.stop(); } catch {}
+                return;
+            }
+        }
 
         byId("message").value =
             transcript.slice(0, 4000);
