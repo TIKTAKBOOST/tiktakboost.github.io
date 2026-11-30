@@ -47,11 +47,12 @@ public class MainActivity extends Activity {
  private volatile boolean miaSpeaking;
  private int recognitionFailures;
 
+ private boolean muted() { return getSharedPreferences("mia_controls", MODE_PRIVATE).getBoolean("muted", false); }
  private void offerBubble() {
   if (Build.VERSION.SDK_INT < 23) return;
   if (Settings.canDrawOverlays(this)) {
    if (getPreferences(MODE_PRIVATE).getBoolean("bubble_enabled", false))
-    startService(new Intent(this, MiaBubbleService.class));
+    startForegroundService(new Intent(this, MiaBubbleService.class));
    return;
   }
   if (getPreferences(MODE_PRIVATE).getBoolean("bubble_prompted", false)) return;
@@ -77,11 +78,11 @@ public class MainActivity extends Activity {
  private void retryListening(SpeechRecognizer source, int delay) {
   if (recognizer != source) return;
   releaseMicrophone();
-  if (foreground && liveListening ) microphoneHandler.postDelayed(listenAgain, delay);
+  if (foreground && liveListening && !muted()) microphoneHandler.postDelayed(listenAgain, delay);
  }
 
  private void startLiveListening() {
-  if (!foreground || !liveListening || recognizer != null || web == null || !home(web.getUrl())
+  if (muted() || !foreground || !liveListening || recognizer != null || web == null || !home(web.getUrl())
       || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
 
   try {
@@ -172,6 +173,7 @@ public class MainActivity extends Activity {
      break;
     case "stop": if (voice != null) voice.stop(); miaSpeaking = false; break;
     case "say":
+     if (muted()) return "Mia est en sourdine.";
      JSONObject line = new JSONObject(data);
      miaSpeaking = true;
      // Keep speech recognition active for user barge-in while Mia is speaking.
@@ -282,7 +284,8 @@ public class MainActivity extends Activity {
   super.onResume();
   foreground = true;
   offerBubble();
-  startLiveListening();
+  if (muted()) { releaseMicrophone(); if (voice != null) voice.stop(); }
+  else startLiveListening();
  }
  @Override protected void onPause() {
   foreground = false;
