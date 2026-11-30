@@ -25,7 +25,7 @@ if(start===null)start=now;const t=Math.min(1,(now-start)/duration),w=canvas.widt
 const grad=ctx.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#101125');grad.addColorStop(.55,'#252044');grad.addColorStop(1,'#0c182b');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
 for(let i=0;i<15;i++){const x=w*(.5+.45*Math.sin(i*12.7+t*2)),y=h*(.5+.45*Math.cos(i*8.3+t*1.4));ctx.fillStyle='rgba(37,244,238,.12)';ctx.beginPath();ctx.arc(x,y,10+i*3,0,Math.PI*2);ctx.fill()}
 ctx.textAlign='center';ctx.fillStyle='#25f4ee';ctx.font='bold 30px sans-serif';ctx.fillText('MIA UNIVERSE',w/2,125);
-const words=prompt.slice(0,240);ctx.font='bold 42px sans-serif';const lines=wrap(ctx,words,w-90);ctx.fillStyle='#fff';const top=h/2-(lines.length-1)*34;lines.forEach((line,i)=>{ctx.globalAlpha=Math.max(.15,Math.min(1,(t*5-i*.17)));ctx.fillText(line,w/2,top+i*68)});ctx.globalAlpha=1;
+const titleMatch=prompt.match(/(?:^|\n)\s*(?:titre|title)\s*:\s*([^\n]+)/i);const sceneMatch=prompt.match(/(?:^|\n)\s*(?:scène|scene|sujet)\s*:\s*([^\n]+)/i);const words=(titleMatch?.[1]||sceneMatch?.[1]||prompt.split(/[.!?\n]/)[0]).trim().slice(0,100);ctx.font='bold 42px sans-serif';const lines=wrap(ctx,words,w-90);ctx.fillStyle='#fff';const top=h/2-(lines.length-1)*34;lines.forEach((line,i)=>{ctx.globalAlpha=Math.max(.15,Math.min(1,(t*5-i*.17)));ctx.fillText(line,w/2,top+i*68)});ctx.globalAlpha=1;
 ctx.fillStyle='#fe2c55';ctx.fillRect(50,h-150,(w-100)*t,8);
 ctx.font='22px sans-serif';ctx.fillStyle='#b8bed8';ctx.fillText('Création animée • 5 secondes',w/2,h-85);
 if(t<1)rafId=requestAnimationFrame(frame);
