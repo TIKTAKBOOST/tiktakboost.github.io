@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+DIR="$HOME/.gradle/manual/gradle-8.9"
+if [ ! -x "$DIR/bin/gradle" ]; then
+ mkdir -p "$HOME/.gradle/manual"
+ curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/mia-gradle.zip
+ unzip -q /tmp/mia-gradle.zip -d "$HOME/.gradle/manual"
+fi
+exec "$DIR/bin/gradle" "$@"
