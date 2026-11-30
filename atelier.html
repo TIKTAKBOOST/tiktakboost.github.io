@@ -26,7 +26,7 @@ footer{text-align:center;padding:18px}footer a{color:var(--accent)}#welcome p{ma
 <section class="edit-panel">
 <h1>Atelier <em>vidéo.</em></h1>
 <h2>Créer une vidéo animée avec l’IA</h2>
-<form id="generate" class="generate">
+<section class="scene" aria-label="Création vidéo immédiate"><strong>Créer une vidéo sans GPU — fonctionne même sans quota</strong><p>Écris ton idée, puis crée trois séquences animées sur ton appareil. Aucun service externe ni crédit nécessaire. Tu peux aussi importer tes photos.</p><label for="quick-idea">Sujet de la vidéo</label><textarea id="quick-idea" maxlength="400" rows="3" placeholder="Ex. Trois conseils pour cultiver les tomates"></textarea><button type="button" id="quick-create">Créer la vidéo immédiatement</button><p id="quick-status" role="status"></p></section><form id="generate" class="generate">
 <label for="idea">Ton idée de vidéo</label>
 <textarea id="idea" placeholder="Ex. Trois astuces pour arroser les tomates" maxlength="700" required></textarea>
 <button id="generate-button">Créer des titres animés avec MIA</button>
@@ -162,6 +162,7 @@ function renderTimeline() {
   });
 }
 
+get('quick-create').onclick=()=>{const idea=get('quick-idea').value.trim(),status=get('quick-status');if(locked){status.textContent='Attends la fin du montage en cours.';return;}if(!idea){status.textContent='Écris le sujet de ta vidéo.';return;}const normalized=idea.replace(/\\s+/g,' ').slice(0,160);const segments=[{title:normalized.slice(0,50),caption:'Découvre le sujet en quelques secondes',start:0,end:3},{title:'À retenir',caption:normalized.slice(0,120),start:0,end:4},{title:'À toi de jouer !',caption:'Partage ton expérience et retrouve Mia Universe',start:0,end:3}];scenes.push(...segments);renderTimeline();drawText(segments[0].title,segments[0].caption,scenes.length-3,0);status.textContent='Vidéo de 10 secondes prête. Clique sur « Lire l’aperçu » puis « Exporter la vidéo ». Aucun GPU requis.';report('Trois scènes animées ajoutées au montage.');};
 get('add-title').onsubmit = event => {
   event.preventDefault();
   const input = get('title-text');
