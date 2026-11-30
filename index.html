@@ -2196,5 +2196,55 @@ main.mia-home:not(.deck-open)>aside{display:none!important}
 }
 </style>
 
+
+<style id="mia-android-home-only-20261130">
+/* Dans l'APK Android : accueil Mia uniquement. Le site web complet reste inchangé. */
+body.mia-android-app .site-header{min-height:0!important;padding:10px 12px!important;display:flex!important;align-items:center!important;justify-content:center!important}
+body.mia-android-app .site-header .brand{margin:0 auto!important;justify-content:center!important}
+body.mia-android-app .site-nav,
+body.mia-android-app .mia-support-bar,
+body.mia-android-app .bridge-label,
+body.mia-android-app main.mia-home>aside,
+body.mia-android-app>footer{display:none!important}
+body.mia-android-app main.mia-home:not(.deck-open){
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:minmax(190px,40svh) minmax(220px,1fr)!important;
+ gap:8px!important;width:100%!important;
+ height:calc(100svh - 58px)!important;min-height:420px!important;
+ margin:0!important;padding:8px!important;overflow:hidden!important;
+}
+body.mia-android-app main.mia-home:not(.deck-open)>#avatar{
+ grid-column:1!important;grid-row:1!important;width:100%!important;
+ height:100%!important;min-height:0!important;max-height:none!important;
+}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio{
+ grid-column:1!important;grid-row:2!important;display:flex!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ max-height:none!important;overflow:hidden!important;
+}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio>#conversation{
+ flex:1 1 0!important;min-height:0!important;max-height:none!important;
+ overflow-y:auto!important;overscroll-behavior:contain!important;
+}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio>.controls{flex:0 0 auto!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio #message{font-size:16px!important}
+@media(max-height:700px){
+ body.mia-android-app main.mia-home:not(.deck-open){
+  grid-template-rows:minmax(145px,34svh) minmax(210px,1fr)!important;
+  height:calc(100svh - 54px)!important;
+ }
+}
+</style>
+<script id="mia-android-app-detection-20261130">
+(function(){
+  if (navigator.userAgent.indexOf("MiaAndroidApp/1.0") !== -1) {
+    document.documentElement.classList.add("mia-android-app");
+    document.addEventListener("DOMContentLoaded",function(){
+      document.body.classList.add("mia-android-app");
+    },{once:true});
+  }
+})();
+</script>
+
 </body>
 </html>
