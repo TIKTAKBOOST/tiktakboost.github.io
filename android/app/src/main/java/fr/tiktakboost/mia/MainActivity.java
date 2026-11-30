@@ -5,6 +5,7 @@ import android.provider.Settings;
 import android.content.Context;
 import android.content.BroadcastReceiver;
 import android.content.IntentFilter;
+import android.media.projection.MediaProjectionManager;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.Handler;
@@ -195,6 +196,15 @@ public class MainActivity extends Activity {
      if (voice == null || !frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
          line.getString("id")) == TextToSpeech.ERROR) { miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 350); return "Voix française Android indisponible."; }
      break;
+    case "capture-screen":
+     new AlertDialog.Builder(this).setTitle("Capture d’écran")
+       .setMessage("Autorises-tu Mia à prendre une seule capture de l’écran ? Elle restera enregistrée localement et ne sera pas envoyée à une IA.")
+       .setPositiveButton("Continuer", (dialog, which) -> {
+        MediaProjectionManager manager = (MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        startActivityForResult(manager.createScreenCaptureIntent(), 204);
+       })
+       .setNegativeButton("Annuler", (dialog, which) -> {}).show();
+     break;
     case "open":
      startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
          .setType("*/*"), 202);
@@ -213,6 +223,14 @@ public class MainActivity extends Activity {
   super.onActivityResult(request, result, data);
   try {
    if (result != RESULT_OK || data == null || !home(web.getUrl())) return;
+   if (request == 204) {
+    Intent capture = new Intent(this, MiaScreenCaptureService.class);
+    capture.setAction(MiaScreenCaptureService.ACTION_CAPTURE);
+    capture.putExtra(MiaScreenCaptureService.EXTRA_RESULT, result);
+    capture.putExtra(MiaScreenCaptureService.EXTRA_DATA, data);
+    startForegroundService(capture);
+    return;
+   }
    if (request == 202 && data.getData() != null) {
     try (InputStream input = getContentResolver().openInputStream(data.getData())) {
      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
