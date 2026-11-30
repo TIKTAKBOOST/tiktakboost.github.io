@@ -1113,15 +1113,15 @@ function silenceMia() {
     globalThis.speechSynthesis?.cancel();
 }
 
-function voiceRank(v) {
-
-    return 8 * Number(
-        /natural|neural|premium|enhanced|online/i.test(v.name)
-    ) + 3 * Number(
-        /^fr-FR$/i.test(v.lang)
-    ) + 2 * Number(v.default) + Number(!v.localService);
+// Priorité à une voix française native locale, sans voix multilingue.
+let miaFrenchVoice = null;
+function chooseMiaFrenchVoice() {
+    const voices = speechSynthesis.getVoices().filter(v => /^fr[-_]FR$/i.test(v.lang) && !/multilingual|multilingue|spanish|español|espanol/i.test(v.name+" "+v.voiceURI));
+    if (miaFrenchVoice && voices.some(v => v.voiceURI === miaFrenchVoice.voiceURI)) return miaFrenchVoice;
+    miaFrenchVoice = voices.sort((a,b) => rank(b)-rank(a))[0] || null;
+    return miaFrenchVoice;
+    function rank(v) { return 20*Number(/hortense|julie|audrey|amélie|amelie|google français|google french/i.test(v.name)) + 10*Number(v.localService) + Number(v.default); }
 }
-
 globalThis.speechSynthesis?.getVoices();
 
 function speak(content) {
@@ -1159,16 +1159,11 @@ function speak(content) {
     utterance.lang = languageHint;
 
     // Cadence plus naturelle, sans accélération artificielle.
-    utterance.rate = 1.02;
-    utterance.pitch = 1.03;
+    utterance.rate = 0.96;
+    utterance.pitch = 1.0;
     utterance.volume = 1;
 
-    const frenchVoice =
-        speechSynthesis.getVoices()
-            .filter(v => v.lang.toLowerCase().startsWith(languageHint.slice(0,2).toLowerCase()))
-            .sort(
-                (a, b) => voiceRank(b) - voiceRank(a)
-            )[0];
+    const frenchVoice = chooseMiaFrenchVoice();
 
     if (!frenchVoice) {
         status("Aucune voix française disponible sur cet appareil. Active une voix française dans les paramètres de synthèse vocale.");
@@ -1176,7 +1171,7 @@ function speak(content) {
         return;
     }
     utterance.voice = frenchVoice;
-    utterance.lang = frenchVoice.lang;
+    utterance.lang = "fr-FR";
 
     currentUtterance = utterance;
 
