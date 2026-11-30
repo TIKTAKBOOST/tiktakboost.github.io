@@ -46,12 +46,12 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/mia-preview-badging"
-          grep -F "package: name='fr.tiktakboost.mia.preview'" "$RUNNER_TEMP/mia-preview-badging"
-          grep -F "application-label:'Mia Essai'" "$RUNNER_TEMP/mia-preview-badging"
+          grep -F "package: name='fr.tiktakboost.mia.live'" "$RUNNER_TEMP/mia-preview-badging"
+          grep -F "application-label:'Mia Live'" "$RUNNER_TEMP/mia-preview-badging"
           unzip -p "$apk" assets/index.html > "$RUNNER_TEMP/mia-preview-index.html"
           cmp index.html "$RUNNER_TEMP/mia-preview-index.html"
           grep -Fq "mia-android-home-only" "$RUNNER_TEMP/mia-preview-index.html"
-          cp "$apk" "$RUNNER_TEMP/Mia-Essai-1.0.4.apk"
+          cp "$apk" "$RUNNER_TEMP/Mia-Live-1.0.5.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: mia-universe-android-debug
@@ -59,8 +59,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Mia-Essai-1.0.4
-          path: ${{ runner.temp }}/Mia-Essai-1.0.4.apk
+          name: Mia-Live-1.0.5
+          path: ${{ runner.temp }}/Mia-Live-1.0.5.apk
           if-no-files-found: error
 # Rebuild requested after the Mia passenger-seat scene update.
 # Rebuild after full Android mobile layout and Mia Universe header/logo update.

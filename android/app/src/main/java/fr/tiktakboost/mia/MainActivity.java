@@ -2,6 +2,10 @@ package fr.tiktakboost.mia;
 import android.Manifest;
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.SpeechRecognizer;
 import android.webkit.WebChromeClient;
 import android.webkit.PermissionRequest;
 import android.webkit.WebView;
@@ -31,6 +35,94 @@ public class MainActivity extends Activity {
  private TextToSpeech voice;
  private boolean frenchReady;
  private String exportText;
+ private final Handler microphoneHandler = new Handler(Looper.getMainLooper());
+ private final Runnable listenAgain = this::startLiveListening;
+ private SpeechRecognizer recognizer;
+ private boolean foreground;
+ private boolean liveListening;
+ private boolean localRecognition;
+ private int recognitionFailures;
+
+ private void releaseMicrophone() {
+  microphoneHandler.removeCallbacks(listenAgain);
+  SpeechRecognizer previous = recognizer;
+  recognizer = null;
+  if (previous != null) previous.destroy();
+ }
+
+ private void retryListening(SpeechRecognizer source, int delay) {
+  if (recognizer != source) return;
+  releaseMicrophone();
+  if (foreground && liveListening) microphoneHandler.postDelayed(listenAgain, delay);
+ }
+
+ private void startLiveListening() {
+  if (!foreground || !liveListening || recognizer != null || web == null || !home(web.getUrl())
+      || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+
+  try {
+   if (localRecognition) {
+    if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+     signal("mic-paused", "Dictée hors ligne indisponible sur ce téléphone. Tu peux écrire.");
+     return;
+    }
+    recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+   } else {
+    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+     signal("mic-paused", "Service de dictée Android indisponible. Tu peux écrire.");
+     return;
+    }
+    recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+   }
+
+   SpeechRecognizer source = recognizer;
+   source.setRecognitionListener(new RecognitionListener() {
+    private void forward(Bundle result, String event) {
+     if (recognizer != source) return;
+     ArrayList<String> words = result.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+     if (words != null && !words.isEmpty()) signal(event, words.get(0));
+    }
+    public void onReadyForSpeech(Bundle params) {
+     if (recognizer == source) signal("mic-ready", "");
+    }
+    public void onBeginningOfSpeech() {}
+    public void onRmsChanged(float rms) {}
+    public void onBufferReceived(byte[] buffer) {}
+    public void onEndOfSpeech() {}
+    public void onEvent(int type, Bundle extras) {}
+    public void onPartialResults(Bundle partial) { forward(partial, "partial-question"); }
+    public void onResults(Bundle result) {
+     recognitionFailures = 0;
+     forward(result, "live-question");
+     retryListening(source, 250);
+    }
+    public void onError(int error) {
+     if (recognizer != source) return;
+     if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+      recognitionFailures = 0;
+      retryListening(source, 500);
+     } else if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && ++recognitionFailures < 3) {
+      retryListening(source, 1500);
+     } else {
+      releaseMicrophone();
+      signal("mic-paused", localRecognition
+          ? "Dictée française hors ligne indisponible. Tu peux écrire."
+          : "La dictée Android est indisponible. Réactive le micro pour réessayer.");
+     }
+    }
+   });
+   Intent request = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+   request.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+   request.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR");
+   request.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+   request.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, localRecognition);
+   source.startListening(request);
+  } catch (RuntimeException error) {
+   releaseMicrophone();
+   signal("mic-paused", "Impossible de démarrer la dictée Android. Tu peux écrire.");
+  }
+ }
+
  private boolean home(String url) {
   return (SITE_URL + "/").equals(url) || (SITE_URL + "/index.html").equals(url);
  }
@@ -43,11 +135,16 @@ public class MainActivity extends Activity {
  private String command(String action, String data) {
   try {
    switch (action) {
-    case "listen":
-     Intent listen = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-     listen.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-     listen.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR");
-     startActivityForResult(listen, 201);
+    case "live-mic":
+     liveListening = !"off".equals(data);
+     localRecognition = "local".equals(data);
+     recognitionFailures = 0;
+     releaseMicrophone();
+     if (liveListening && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 101);
+     } else {
+      startLiveListening();
+     }
      break;
     case "stop": voice.stop(); break;
     case "say":
@@ -73,10 +170,7 @@ public class MainActivity extends Activity {
   super.onActivityResult(request, result, data);
   try {
    if (result != RESULT_OK || data == null || !home(web.getUrl())) return;
-   if (request == 201) {
-    ArrayList<String> words = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-    if (words != null && !words.isEmpty()) signal("question", words.get(0));
-   } else if (request == 202 && data.getData() != null) {
+   if (request == 202 && data.getData() != null) {
     try (InputStream input = getContentResolver().openInputStream(data.getData())) {
      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
      byte[] buffer = new byte[4096];
@@ -99,8 +193,6 @@ public class MainActivity extends Activity {
  }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
-  if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 101);
   voice = new TextToSpeech(this, code -> {
    if (code != TextToSpeech.SUCCESS || voice == null) return;
    frenchReady = voice.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE;
@@ -112,7 +204,7 @@ public class MainActivity extends Activity {
   });
   web = new WebView(this);
   web.getSettings().setJavaScriptEnabled(true);
-  web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " MiaAndroidApp/1.0 MiaNativeVoice/1");
+  web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " MiaAndroidApp/1.0 MiaNativeVoice/1 MiaLiveVoice/1");
   web.getSettings().setDomStorageEnabled(true);
   web.getSettings().setMediaPlaybackRequiresUserGesture(true);
   web.getSettings().setAllowFileAccess(false);
@@ -159,6 +251,24 @@ public class MainActivity extends Activity {
   setContentView(web);
   web.loadUrl(SITE_URL + "/");
  }
+ @Override protected void onResume() {
+  super.onResume();
+  foreground = true;
+  startLiveListening();
+ }
+ @Override protected void onPause() {
+  foreground = false;
+  releaseMicrophone();
+  if (voice != null) voice.stop();
+  signal("background", "");
+  super.onPause();
+ }
+ @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+  super.onRequestPermissionsResult(request, permissions, results);
+  if (request != 101 || !liveListening) return;
+  if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startLiveListening();
+  else signal("mic-paused", "Autorise le microphone Android pour parler à Mia, ou utilise le clavier.");
+ }
  @Override public void onBackPressed() { if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }
- @Override protected void onDestroy(){ if (voice != null) { voice.stop(); voice.shutdown(); } web.destroy(); web = null; super.onDestroy(); }
+ @Override protected void onDestroy(){ releaseMicrophone(); if (voice != null) { voice.stop(); voice.shutdown(); } web.destroy(); web = null; super.onDestroy(); }
 }

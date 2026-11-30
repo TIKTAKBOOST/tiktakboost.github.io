@@ -448,6 +448,10 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
         <div class="live-top" aria-hidden="true"><span class="live-pill">MIA EN DIRECT</span><span class="live-name">STUDIO IA</span></div><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
         <img class="mia-fallback mia-android-portrait" src="mia-neon.webp" alt="" hidden>
+        <div class="mia-cockpit" aria-hidden="true" hidden>
+            <div class="mia-cockpit-wheel"></div>
+            <div class="mia-cockpit-console"></div>
+        </div>
         <span id="mia-3d-status" class="mia-3d-status">Chargement de l'avatar 3D…</span>
     </div>
 
@@ -530,6 +534,10 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
                 <span id="android-connection-state" role="status"></span>
                 <button id="android-connection-toggle" type="button"></button>
             </div>
+            <details id="mia-local-guide" hidden>
+                <summary>Consulter Mia hors ligne</summary>
+                <p>Relis tes échanges ci-dessus ou écris « retrouve » suivi d’un mot de ta conversation. Tu peux aussi demander une courte trame de vidéo.</p>
+            </details>
             <p id="status" role="status">
                 Initialisation de Mia…
             </p>
@@ -614,6 +622,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 const byId = id => document.getElementById(id);
 
 const nativeVoice = navigator.userAgent.includes("MiaNativeVoice/1");
+const liveVoice = navigator.userAgent.includes("MiaLiveVoice/1");
 const deviceCommand = (action, data = "") => window.prompt("mia:" + action, data);
 let activeLine = 0;
 let attachedText = "";
@@ -633,17 +642,71 @@ function showFiles(connected) {
     byId("avatar").querySelector(".live-pill").textContent = miaConnected && available
         ? "MIA CONNECTÉE" : "MIA UNIVERSE";
 }
+let liveMicWanted = true;
+let liveMicReady = false;
+let interruptedPhrase = "";
+let recentSpoken = "";
+let lastSpokenAt = 0;
+const micPreference = "mia.android.mic-disabled";
+function syncLiveMic() {
+    if (!liveVoice) return;
+    liveMicReady = false;
+    const mode = !liveMicWanted || document.hidden ? "off"
+        : networkAllowed && navigator.onLine ? "online" : "local";
+    const error = deviceCommand("live-mic", mode);
+    if (error) status(error);
+    refresh();
+}
+function handleLiveSpeech(kind, value) {
+    const heard = normalizeCommand(value).replace(/[^a-z0-9 ]/g, " ").trim();
+    if (!liveMicWanted || !heard || busy || document.hidden) return;
+    const own = normalizeCommand(recentSpoken).replace(/[^a-z0-9 ]/g, " ");
+    const recent = currentUtterance || performance.now() - lastSpokenAt < 1000;
+    const words = heard.split(/ +/);
+    const ownWords = new Set(own.split(/ +/));
+    const distinct = words.filter(word => word.length >= 3 && !ownWords.has(word));
+    const stop = /^(mia +)?(stop|silence|arrete|attends|tais toi)( de parler)?$/.test(heard);
+    if (recent && !stop) {
+        if (own.includes(heard) || (!heard.startsWith("mia ") && distinct.length < 2)) return;
+    }
+    if (recent || stop) {
+        voiceInterrupted = true;
+        streamQueue = [];
+        silenceMia();
+        lastSpokenAt = performance.now();
+        if (stop) {
+            interruptedPhrase = heard;
+            status("Mia t’écoute.");
+        }
+    }
+    if (kind === "partial-question") return;
+    if (stop || (interruptedPhrase && heard === interruptedPhrase)) {
+        interruptedPhrase = "";
+        return;
+    }
+    interruptedPhrase = "";
+    const input = byId("message");
+    if (document.activeElement === input && input.value.trim()) return;
+    input.value = value.slice(0, 4000);
+    byId("composer").requestSubmit();
+}
 let miaConnected = false;
 let networkAllowed = true;
 const connectionKey = "mia.android.connection-disabled";
 if (nativeVoice) {
     try { networkAllowed = localStorage.getItem(connectionKey) !== "true"; } catch {}
     byId("android-connection").hidden = false;
+    if (liveVoice) {
+        try { liveMicWanted = localStorage.getItem(micPreference) !== "true"; } catch {}
+        byId("mia-local-guide").hidden = false;
+        document.addEventListener("visibilitychange", syncLiveMic);
+    }
     byId("android-connection-toggle").onclick = () => {
         networkAllowed = !networkAllowed;
         try { localStorage.setItem(connectionKey, String(!networkAllowed)); } catch {}
         if (!networkAllowed) disconnectMia();
         else reportAvailability();
+        syncLiveMic();
     };
 }
 function disconnectMia() {
@@ -661,10 +724,20 @@ function disconnectMia() {
     }
     reportAvailability();
 }
-window.addEventListener("offline", disconnectMia);
-window.addEventListener("online", reportAvailability);
+window.addEventListener("offline", () => { disconnectMia(); syncLiveMic(); });
+window.addEventListener("online", () => { reportAvailability(); syncLiveMic(); });
 window.miaAndroidEvent = (kind, value) => {
-    if (kind === "question" && value.trim() && !busy) {
+    if (kind === "live-question" || kind === "partial-question") {
+        handleLiveSpeech(kind, value);
+    } else if (kind === "mic-ready" || kind === "mic-paused") {
+        liveMicReady = kind === "mic-ready";
+        if (value) status(value);
+        refresh();
+    } else if (kind === "background") {
+        streamQueue = [];
+        voiceInterrupted = true;
+        silenceMia();
+    } else if (kind === "question" && value.trim() && !busy) {
         byId("message").value = value;
         byId("composer").requestSubmit();
     } else if (kind === "file" && miaConnected && networkAllowed && navigator.onLine) {
@@ -788,10 +861,12 @@ function refresh() {
         ? "Couper mon microphone"
         : "Activer mon microphone";
 
-    byId("mic").setAttribute(
-        "aria-pressed",
-        String(session)
-    );
+    byId("mic").setAttribute("aria-pressed", String(session));
+    if (liveVoice) {
+        byId("mic").disabled = false;
+        byId("mic").textContent = liveMicReady ? "Micro ouvert" : "Activer le micro";
+        byId("mic").setAttribute("aria-pressed", String(liveMicReady));
+    }
 }
 
 function reportAvailability() {
@@ -799,7 +874,7 @@ function reportAvailability() {
     if (busy) return;
 
     if (nativeVoice && (!networkAllowed || !navigator.onLine)) {
-        status("Tu peux relire ta conversation. Reconnecte Mia pour lui envoyer un message.");
+        status(liveVoice ? "Mode local. Historique et aide vidéo disponibles." : "Tu peux relire ta conversation. Reconnecte Mia pour lui envoyer un message.");
     } else if (loading) {
         status("Mia charge son intelligence artificielle…");
     } else if (ready) {
@@ -1202,16 +1277,6 @@ function speak(content) {
     // Do not cancel the speech engine between completed segments.
     if (currentUtterance) return;
     clearTimeout(listenTimer);
-    // Suspend recognition while Mia speaks: her own voice must not trigger barge-in.
-    if (recognition) {
-        const old = recognition;
-        recognition = null;
-        old.onend = old.onresult = old.onerror = null;
-        try { old.abort(); } catch {}
-        listening = false;
-        refresh();
-    }
-
     const cleanText = content
         .replace(/(\d)\s*\*\s*(?=\d)/g, "$1 fois ")
         .replace(/[*#`]/g, "")
@@ -1252,6 +1317,7 @@ function speak(content) {
     utterance.miaIndex = 0;
 
     utterance.onstart = () => {
+        if (!nativeVoice && session && !recognition) startListening();
  miaLiveCaption(utterance.text);
 
         if (currentUtterance !== utterance) return;
@@ -1279,6 +1345,7 @@ function speak(content) {
     };
 
     utterance.onend = () => {
+        if (liveVoice) lastSpokenAt = performance.now();
 
         if (currentUtterance !== utterance) return;
 
@@ -1314,6 +1381,8 @@ function speak(content) {
     }
     utterance.onerror = event => recover(event.error || "synthèse");
     if (nativeVoice) {
+        recentSpoken = cleanText;
+        lastSpokenAt = performance.now();
         const id = String(++activeLine);
         const error = deviceCommand("say", JSON.stringify({id, text:cleanText}));
         if (error) { streamQueue = []; currentUtterance = null; status(error); }
@@ -1390,6 +1459,12 @@ function normalizeCommand(text) {
 function handleVoiceCommand(text) {
 
     const command = normalizeCommand(text);
+    if (liveVoice && /^(mia )?(coupe mon micro|arrete le microphone|arrete de m ecouter)$/.test(command)) {
+        liveMicWanted = false;
+        try { localStorage.setItem(micPreference, "true"); } catch {}
+        syncLiveMic();
+        return true;
+    }
 
     if (
         /^(mia )?(arrete de parler|coupe ta voix|tais-toi|silence|stop)$/
@@ -1438,9 +1513,6 @@ function startListening() {
         !session ||
         busy ||
         recognition ||
-        currentUtterance ||
-        speechSynthesis.speaking ||
-        streamQueue.length ||
         !SpeechRecognition
     ) return;
 
@@ -1513,7 +1585,7 @@ function startListening() {
             // Reject uncertain transcriptions and partial acoustic echoes.
             const addressed = /^mia\b/.test(phrase) && novel.length >= 1;
             // Speaker echo cannot reliably be distinguished from arbitrary speech on mobile.
-            const distinct = false;
+            const distinct = novel.length >= 2;
             if (!final || !heard.length || echo || (!command && !addressed && !distinct)) {
                 transcript = "";
                 return;
@@ -1623,6 +1695,24 @@ function startListening() {
    ENVOI DES MESSAGES
    ========================================= */
 
+function offlineAnswer(question) {
+    const request = normalizeCommand(question);
+    const lookup = request.match(/^(?:mia )?(?:retrouve|cherche dans (?:mon|l) historique|historique)\s+(.+)$/);
+    if (lookup) {
+        const match = history.filter(turn => normalizeCommand(turn.content).includes(lookup[1])).slice(-3);
+        return match.length
+            ? match.map(turn => (turn.role === "assistant" ? "Mia" : "Toi") + " : " + turn.content.slice(0, 350)).join("\n\n")
+            : "Je n’ai trouvé aucun échange enregistré sur ce sujet.";
+    }
+    if (/\b(video|scenario|storyboard|clip)\b/.test(request)) {
+        return "Pour une vidéo de cinq secondes : ouvre avec un plan qui montre le sujet, présente une seule idée au milieu et termine par un plan lisible avec un texte court à l’écran.";
+    }
+    if (/^(mia )?(bonjour|salut|bonsoir)$/.test(request)) {
+        return "Bonjour ! En mode local, je peux t’aider à retrouver un échange ou te donner une trame de vidéo.";
+    }
+    return "Pour cette question, reconnecte-moi. En attendant, dis « retrouve » suivi d’un sujet pour chercher dans ton historique.";
+}
+
 byId("composer").onsubmit = async event => {
 
     event.preventDefault();
@@ -1632,6 +1722,21 @@ byId("composer").onsubmit = async event => {
     const question = input.value.trim();
 
     if (!question || busy || listening) return;
+    if (liveVoice && (!networkAllowed || !navigator.onLine)) {
+        input.value = "";
+        if (handleVoiceCommand(question)) return;
+        const answer = offlineAnswer(question);
+        addMessage("user", question);
+        addMessage("assistant", answer);
+        miaLiveCaption(answer);
+        if (byId("voice").checked) {
+            silenceMia();
+            voiceInterrupted = false;
+            streamQueue = [answer];
+            playStream();
+        }
+        return;
+    }
     if (nativeVoice && (!networkAllowed || !navigator.onLine)) {
         reportAvailability();
         return;
@@ -1677,6 +1782,7 @@ byId("composer").onsubmit = async event => {
 
         if (version !== turnVersion) return;
 
+        if (liveVoice) miaLiveCaption(answer);
         if (preview) { preview.lastChild.textContent = answer; preview = null; } else addMessage("assistant", answer);
 
         busy = false;
@@ -1723,6 +1829,12 @@ byId("composer").onsubmit = async event => {
    ========================================= */
 
 byId("mic").onclick = () => {
+    if (liveVoice) {
+        liveMicWanted = !liveMicReady;
+        try { localStorage.setItem(micPreference, String(!liveMicWanted)); } catch {}
+        syncLiveMic();
+        return;
+    }
     if (nativeVoice) {
         silenceMia();
         streamQueue = [];
@@ -1891,7 +2003,7 @@ for (const item of tiktokKnowledge) {
 
 let greetingAttempted = false;
 let greetingStarted = false;
-const greetingText = "Bonjour.";
+const greetingText = liveVoice ? "Bonjour, que puis-je faire pour toi aujourd’hui ?" : "Bonjour.";
 byId("greeting").textContent = greetingText;
 function greet() {
     greetingAttempted = true;
@@ -1938,6 +2050,7 @@ refresh();reportAvailability();
 /* Au chargement, Mia demande l'autorisation du microphone et commence à écouter.
    Le navigateur doit toujours afficher sa demande d'autorisation : aucun accès silencieux. */
 async function activateMicrophoneOnArrival() {
+    if (liveVoice) { syncLiveMic(); return; }
     if (nativeVoice) return;
     if (!navigator.mediaDevices?.getUserMedia) {
         status("Micro automatique indisponible dans ce navigateur. Utilise le bouton microphone.");
@@ -2050,7 +2163,7 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
   if(!root||!host)return;
   try{
     const {TalkingHead}=await import('talkinghead');
-    const head=new TalkingHead(host,{cameraView: navigator.userAgent.includes('MiaAndroidApp/1.0') ? 'upper' : 'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
+    const head=new TalkingHead(host,{cameraView: 'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
     await head.showAvatar({url:'https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/avatars/brunette.glb',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
     window.miaTalkingHead=head;
     root.classList.add('mia-3d-active');
@@ -2468,6 +2581,117 @@ body.mia-android-app:has(#message:focus) main.mia-home:not(.deck-open){
  body.mia-android-app main.mia-home:not(.deck-open){
   grid-template-rows:minmax(72px,19svh) minmax(250px,1fr)!important;
   padding:5px!important;gap:5px!important;
+ }
+}
+/* The Android live view gives Mia and her captions priority over the transcript. */
+body.mia-android-app {
+ background:#070a12!important;
+ --mia-accent:#91f0e2;
+ --mia-line:#2b384d;
+}
+body.mia-android-app .site-header {
+ background:#090e18!important;
+ min-height:50px!important;
+ flex-basis:50px!important;
+}
+body.mia-android-app .site-header .brand{font-size:16px!important;letter-spacing:.13em!important}
+body.mia-android-app main.mia-home:not(.deck-open){
+ height:calc(100dvh - 50px)!important;
+ min-height:0!important;
+ grid-template-rows:minmax(0,1.35fr) minmax(205px,1fr)!important;
+ padding:6px 8px 8px!important;
+ gap:8px!important;
+}
+body.mia-android-app main.mia-home:not(.deck-open)>#avatar{
+ border-radius:20px!important;
+ background:#11192a!important;
+}
+body.mia-android-app main.mia-home:not(.deck-open)>#avatar::before{
+ border:0;
+ background:
+   linear-gradient(72deg,#090e19 0 11%,#293546 11.6%,transparent 13% 89%,#2d384c 90%,#0a0e17 92%),
+   linear-gradient(180deg,#0b0e18 0%,transparent 24%),
+   radial-gradient(ellipse at 18% 68%,#45c7dc66,transparent 33%),
+   radial-gradient(ellipse at 80% 47%,#6e82c66b,transparent 52%),
+   linear-gradient(180deg,#10172a,#283950 64%,#101521 65%);
+}
+body.mia-android-app main.mia-home:not(.deck-open)>#avatar::after{
+ height:14%;
+ background:linear-gradient(180deg,#70eeeb 0 1px,#142534 2px,#0b121d 31%,#091019);
+ clip-path:polygon(0 26%,26% 3%,73% 10%,100% 0,100% 100%,0 100%);
+}
+body.mia-android-app #avatar .mia-cockpit{
+ display:block;
+ position:absolute;
+ inset:0;
+ z-index:4;
+ pointer-events:none;
+ overflow:hidden;
+}
+.mia-cockpit-wheel{
+ position:absolute;
+ width:32%;
+ aspect-ratio:1;
+ left:-4%;
+ bottom:-12%;
+ border:clamp(7px,2.1vw,17px) solid #172231;
+ border-radius:50%;
+ box-shadow:inset 0 0 0 1px #6f9bb293,0 0 0 1px #020508,0 4px 15px #000b;
+ transform:rotate(-13deg) scaleY(.66);
+}
+.mia-cockpit-console{
+ position:absolute;
+ width:16%;
+ height:7%;
+ left:30%;
+ bottom:0;
+ border:1px solid #5ccdcc88;
+ border-radius:6px 6px 0 0;
+ background:repeating-linear-gradient(90deg,transparent 0 15%,#7cece92b 16% 18%),#0a1726;
+ transform:skewX(-11deg);
+}
+body.mia-android-app #avatar .mia-3d-host{left:16%;width:84%}
+body.mia-android-app #avatar .mia-android-portrait{object-fit:cover;object-position:68% 32%;left:17%;width:83%}
+body.mia-android-app #avatar .live-pill{
+ background:#151b2ce8;
+ border:1px solid #ed829060;
+ color:#fbdde4;
+}
+body.mia-android-app #avatar .live-pill::before{
+ content:"";
+ display:inline-block;
+ width:6px;
+ height:6px;
+ margin-right:6px;
+ border-radius:50%;
+ background:#f49ca8;
+}
+body.mia-android-app #avatar .live-subtitles{
+ left:50%!important;
+ right:auto!important;
+ transform:translateX(-50%);
+ bottom:15%!important;
+ width:max-content;
+ max-width:94%!important;
+ max-height:5.5em!important;
+ padding:6px 9px;
+ text-align:center;
+ font-size:clamp(14px,4vw,20px)!important;
+ line-height:1.25;
+}
+body.mia-android-app .mia-home .studio{border-radius:16px!important}
+body.mia-android-app .mia-home .studio>.controls{max-height:70%;overflow:auto}
+body.mia-android-app .studio #mic{width:auto!important;min-height:32px!important;margin:0 6px 5px 0!important;font-size:12px}
+body.mia-android-app .studio #mic[aria-pressed=true]{border-color:#5ac9ba;color:#9cf4e2}
+body.mia-android-app .studio .voice-settings{display:inline-block}
+body.mia-android-app .studio #mia-local-guide{font-size:12px;color:#c1d9e8;margin:0 0 6px}
+body.mia-android-app .studio #mia-local-guide p{margin:4px 0}
+body.mia-android-app:has(#message:focus) main.mia-home:not(.deck-open){
+ grid-template-rows:minmax(70px,1fr) minmax(205px,2fr)!important;
+}
+@media (max-height:420px) {
+ body.mia-android-app main.mia-home:not(.deck-open){
+  grid-template-rows:minmax(70px,1fr) minmax(175px,2fr)!important;
  }
 }
 </style>
