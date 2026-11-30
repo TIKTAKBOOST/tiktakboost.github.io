@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
    }
   });
   setContentView(web);
-  web.loadUrl("https://miauniverse.github.io/mia/");
+  web.loadUrl("https://miauniverse.github.io/");
  }
  @Override public void onBackPressed() { if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }
  @Override protected void onDestroy(){ web.destroy(); super.onDestroy(); }
