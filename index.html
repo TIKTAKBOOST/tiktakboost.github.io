@@ -1772,6 +1772,28 @@ const initialDeck=new URLSearchParams(location.search).get("module");if(initialD
 #mia-donation-close{position:absolute;right:12px;top:10px;font-size:1.5rem;background:transparent;border:0;color:white;cursor:pointer}
 #mia-donation-link{display:inline-block;padding:11px 16px;background:#9ce7ff;color:#081526;border-radius:12px;font-weight:700;text-decoration:none}
 @media(max-width:720px){body:has(.mia-home){height:100dvh;overflow:hidden}.mia-home{height:calc(100dvh - 60px);min-height:0;overflow:hidden}.mia-home .studio{min-height:0;max-height:100%}.mia-home #conversation{min-height:0}.mia-home aside{display:none}.site-header{min-height:54px}.site-nav{max-width:100%;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:thin}}
+
+/* Accueil mobile : Mia prioritaire, sans écran PayPal plein format */
+@media(max-width:720px){
+  body:has(.mia-home){height:100dvh;overflow:hidden}
+  .bridge-label{display:none!important}
+  .site-header{height:54px;min-height:54px!important;display:flex;flex-wrap:nowrap!important;overflow:hidden;padding:6px 10px!important}
+  .site-header .brand{flex:0 0 auto;font-size:.9rem}
+  .site-nav{flex:1 1 auto;min-width:0;overflow-x:auto;white-space:nowrap;display:flex;flex-wrap:nowrap!important}
+  main.mia-home{height:calc(100dvh - 54px)!important;max-height:calc(100dvh - 54px);display:grid!important;grid-template-columns:1fr!important;grid-template-rows:minmax(0,1fr) auto!important;gap:6px!important;padding:6px!important;overflow:hidden!important}
+  .mia-home #avatar{height:100%!important;max-height:none!important;min-height:0!important;width:100%;aspect-ratio:auto!important}
+  .mia-home .studio{height:auto!important;max-height:38dvh!important;overflow:auto!important}
+  .mia-home #conversation{max-height:14dvh!important;min-height:35px!important}
+  .mia-home .privacy-note{display:none}
+  .mia-home aside,body:has(.mia-home)>footer{display:none!important}
+}
+/* Don : petite fenêtre non bloquante, Mia reste visible */
+#mia-donation-overlay{inset:auto 10px 12px auto!important;width:min(310px,calc(100vw - 20px));background:transparent!important;display:block!important;pointer-events:none;padding:0!important;z-index:90!important}
+#mia-donation-overlay[hidden]{display:none!important}
+#mia-donation-dialog{pointer-events:auto;max-height:40dvh!important;padding:14px!important;border-radius:16px!important;box-shadow:0 8px 26px #0009!important}
+#mia-donation-dialog h2{font-size:1rem!important;margin-bottom:5px!important}
+#mia-donation-dialog p{font-size:.75rem!important;margin:5px 0!important}
+#mia-donation-link{font-size:.8rem!important;padding:8px 12px!important}
 </style>
 <div id="mia-donation-overlay" hidden>
 <section id="mia-donation-dialog" role="dialog" aria-modal="true" aria-labelledby="mia-donation-title">
