@@ -1170,10 +1170,13 @@ function speak(content) {
                 (a, b) => voiceRank(b) - voiceRank(a)
             )[0];
 
-    if (frenchVoice) {
-
-        utterance.voice = frenchVoice;
+    if (!frenchVoice) {
+        status("Aucune voix française disponible sur cet appareil. Active une voix française dans les paramètres de synthèse vocale.");
+        scheduleListening();
+        return;
     }
+    utterance.voice = frenchVoice;
+    utterance.lang = frenchVoice.lang;
 
     currentUtterance = utterance;
 
