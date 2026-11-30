@@ -34,7 +34,7 @@ footer{text-align:center;padding:18px}footer a{color:var(--accent)}#welcome p{ma
 <p>MIA prépare des titres animés sur des fonds colorés. Ce mode est distinct de la génération vidéo réaliste ci-dessus.</p>
 <h2>Monter tes propres clips</h2>
 <label for="files">Importer des fichiers vidéo</label>
-<input id="files" type="file" accept="video/*" multiple>
+<input id="files" type="file" accept="video/*,image/*" multiple>
 <h2>Scènes du montage</h2>
 <form id="add-title" class="generate">
 <label for="title-text">Ajouter un titre au montage</label>
@@ -119,6 +119,7 @@ function renderTimeline() {
   get('preview').disabled = locked || !scenes.length;
   get('export').disabled = locked || !scenes.length;
   get('files').disabled = locked;
+  get('horde-start').disabled = locked || !!hordeController;
   get('title-button').disabled = locked;
   get('generate-button').disabled = locked;
   scenes.forEach((scene, index) => {
@@ -210,6 +211,7 @@ get('files').onchange = async event => {
   report('Lecture des clips…');
   let rejected = 0;
   for (const file of files) {
+    if(file.type.startsWith('image/')){const url=URL.createObjectURL(file),im=new Image();try{im.src=url;await im.decode();scenes.push({title:file.name,image:im,start:0,end:5});}catch{URL.revokeObjectURL(url);rejected++;}continue;}
     const video = document.createElement('video');
     const url = URL.createObjectURL(file);
     video.playsInline = true;
@@ -225,7 +227,7 @@ get('files').onchange = async event => {
   event.target.value = '';
   locked = false;
   renderTimeline();
-  report(rejected ? rejected + ' fichier(s) illisible(s) dans ce navigateur.' : 'Clips ajoutés. Ajuste les coupes ou lis l’aperçu.');
+  report(rejected ? rejected + ' fichier(s) illisible(s) dans ce navigateur.' : 'Clips ou images ajoutés. Ajuste les durées ou lis l’aperçu.');
 };
 
 function waitFor(element, name, action) {
@@ -293,7 +295,7 @@ async function playScene(scene, index, destination) {
 
 async function play(exporting) {
   if (locked || !scenes.length) return;
-  if (scenes.some(({start, end, video}) => start < 0 || end <= start || (video && end > video.duration))) {
+  if (scenes.some(({start, end, video}) => !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || (!video && end > 60) || (video && end > video.duration))) {
     report('Vérifie les coupes : la fin doit suivre le début et rester dans la durée du clip.');
     return;
   }
@@ -351,12 +353,12 @@ async function play(exporting) {
   }
 }
 
-let hordeController,hordeJob;
+var hordeController,hordeJob;
 const hordeBase='https://aihorde.net/api/v2/generate/';
 const hordeHeaders={'apikey':'0000000000','Client-Agent':'MiaUniverse:1.0:https://github.com/miauniverse/miauniverse.github.io'};
 async function hordeRequest(path,options={},signal){const response=await fetch(hordeBase+path,{...options,headers:{...hordeHeaders,...options.headers},signal});const data=await response.json();if(!response.ok)throw Error(data.message||'AI Horde : '+response.status);return data;}
 get('horde-cancel').onclick=()=>hordeController?.abort();
-get('horde-start').onclick=async()=>{if(hordeController||locked)return;const prompt=get('remote-prompt').value.trim(),status=get('horde-status');if(!prompt||!get('horde-consent').checked){status.textContent='Saisis une description et accepte les conditions.';return;}const controller=new AbortController();hordeController=controller;hordeJob=null;const signal=controller.signal;get('horde-start').disabled=true;get('horde-cancel').disabled=false;let completed=false;const timer=setTimeout(()=>controller.abort(),300000);try{status.textContent='Demande envoyée au GPU communautaire…';const job=await hordeRequest('async',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt.slice(0,1000),params:{width:512,height:512,steps:20,n:1},nsfw:false,censor_nsfw:true,shared:true,r2:false})},signal);if(!job.id)throw Error('Identifiant absent');hordeJob=job.id;while(!signal.aborted){await new Promise(r=>setTimeout(r,5000));const check=await hordeRequest('check/'+encodeURIComponent(job.id),{},signal);if(check.faulted)throw Error('Génération refusée');if(check.done)break;status.textContent='En attente du GPU communautaire… position : '+(check.queue_position??'inconnue');}signal.throwIfAborted();const result=await hordeRequest('status/'+encodeURIComponent(job.id),{},signal);const gen=result.generations?.[0];if(!gen?.img||gen.censored||gen.state==='censored')throw Error('Image indisponible ou filtrée');let blob;if(/^https:\/\//.test(gen.img)){const response=await fetch(gen.img,{signal});if(!response.ok)throw Error('Image inaccessible');blob=await response.blob();}else{const bytes=Uint8Array.from(atob(gen.img),c=>c.charCodeAt(0));blob=new Blob([bytes],{type:'image/webp'});}const url=URL.createObjectURL(blob),im=new Image();try{im.src=url;await im.decode();signal.throwIfAborted();if(locked)throw Error('Montage occupé : réessaie après l’export.');scenes.push({title:'Image IA : '+prompt.slice(0,60),image:im,start:0,end:5});renderTimeline();completed=true;status.textContent='Scène ajoutée. Utilise Lire l’aperçu ou Exporter la vidéo.';}catch(e){URL.revokeObjectURL(url);throw e;}}catch(e){status.textContent=signal.aborted?'Demande annulée ou délai de cinq minutes dépassé.':'Erreur : '+e.message;}finally{clearTimeout(timer);if(hordeJob&&!completed)await hordeRequest('status/'+encodeURIComponent(hordeJob),{method:'DELETE'},AbortSignal.timeout(8000)).catch(()=>{});hordeController=null;hordeJob=null;get('horde-start').disabled=false;get('horde-cancel').disabled=true;}};
+get('horde-start').onclick=async()=>{if(hordeController||locked)return;const prompt=get('remote-prompt').value.trim(),status=get('horde-status');if(!prompt||!get('horde-consent').checked){status.textContent='Saisis une description et accepte les conditions.';return;}const controller=new AbortController();hordeController=controller;hordeJob=null;const signal=controller.signal;get('horde-start').disabled=true;get('horde-cancel').disabled=false;let completed=false;const timer=setTimeout(()=>controller.abort(),300000);try{status.textContent='Demande envoyée au GPU communautaire…';const job=await hordeRequest('async',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt.slice(0,1000),params:{width:512,height:512,steps:20,n:1},nsfw:false,censor_nsfw:true,shared:true,r2:false})},signal);if(!job.id)throw Error('Identifiant absent');hordeJob=job.id;while(!signal.aborted){await new Promise(r=>setTimeout(r,5000));const check=await hordeRequest('check/'+encodeURIComponent(job.id),{},signal);if(check.faulted)throw Error('Génération refusée');if(check.done)break;status.textContent='En attente du GPU communautaire… position : '+(check.queue_position??'inconnue');}signal.throwIfAborted();const result=await hordeRequest('status/'+encodeURIComponent(job.id),{},signal);const gen=result.generations?.[0];if(!gen?.img||gen.censored||gen.state==='censored')throw Error('Image indisponible ou filtrée');let blob;if(/^https:\/\//.test(gen.img)){const response=await fetch(gen.img,{signal});if(!response.ok)throw Error('Image inaccessible');blob=await response.blob();}else{const bytes=Uint8Array.from(atob(gen.img),c=>c.charCodeAt(0));blob=new Blob([bytes],{type:'image/webp'});}const url=URL.createObjectURL(blob),im=new Image();try{im.src=url;await im.decode();signal.throwIfAborted();if(locked)throw Error('Montage occupé : réessaie après l’export.');scenes.push({title:'Image IA : '+prompt.slice(0,60),image:im,start:0,end:5});renderTimeline();completed=true;status.textContent='Scène ajoutée. Tu peux ajouter d’autres scènes, lire l’aperçu ou exporter la vidéo.';}catch(e){URL.revokeObjectURL(url);throw e;}}catch(e){status.textContent=signal.aborted?'Demande annulée ou délai de cinq minutes dépassé.':'Erreur : '+e.message;}finally{clearTimeout(timer);if(hordeJob&&!completed)await hordeRequest('status/'+encodeURIComponent(hordeJob),{method:'DELETE'},AbortSignal.timeout(8000)).catch(()=>{});hordeController=null;hordeJob=null;get('horde-start').disabled=locked;get('horde-cancel').disabled=true;}};
 
 get('preview').onclick = () => play(false);
 get('export').onclick = () => play(true);
