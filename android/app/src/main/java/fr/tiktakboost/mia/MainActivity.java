@@ -196,6 +196,18 @@ public class MainActivity extends Activity {
      if (voice == null || !frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
          line.getString("id")) == TextToSpeech.ERROR) { miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 350); return "Voix française Android indisponible."; }
      break;
+    case "record-screen":
+     new AlertDialog.Builder(this).setTitle("Enregistrer l’écran")
+       .setMessage("Autorises-tu un enregistrement vidéo de 60 secondes maximum, sans microphone ? Le fichier restera privé sur ce téléphone.")
+       .setPositiveButton("Continuer", (dialog, which) -> {
+        MediaProjectionManager manager = (MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        startActivityForResult(manager.createScreenCaptureIntent(), 205);
+       })
+       .setNegativeButton("Annuler", (dialog, which) -> {}).show();
+     break;
+    case "stop-recording":
+     stopService(new Intent(this,MiaScreenRecordService.class));
+     break;
     case "capture-screen":
      new AlertDialog.Builder(this).setTitle("Capture d’écran")
        .setMessage("Autorises-tu Mia à prendre une seule capture de l’écran ? Elle restera enregistrée localement et ne sera pas envoyée à une IA.")
@@ -223,6 +235,14 @@ public class MainActivity extends Activity {
   super.onActivityResult(request, result, data);
   try {
    if (result != RESULT_OK || data == null || !home(web.getUrl())) return;
+   if (request == 205) {
+    Intent recording=new Intent(this,MiaScreenRecordService.class);
+    recording.setAction(MiaScreenRecordService.START);
+    recording.putExtra(MiaScreenRecordService.RESULT,result);
+    recording.putExtra(MiaScreenRecordService.DATA,data);
+    startForegroundService(recording);
+    return;
+   }
    if (request == 204) {
     Intent capture = new Intent(this, MiaScreenCaptureService.class);
     capture.setAction(MiaScreenCaptureService.ACTION_CAPTURE);
