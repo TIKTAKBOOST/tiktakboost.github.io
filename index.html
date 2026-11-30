@@ -1343,7 +1343,11 @@ function startListening() {
 
         clearTimeout(pauseTimer);
 
-        if (event.error === "no-speech") { status("Je n’ai pas entendu de question. Mia réécoute…"); return; }
+        if (event.error === "no-speech") {
+            status("Je n’ai pas entendu de question. Mia réécoute…");
+            // L'événement onend relance la session sans bloquer l'utilisateur.
+            return;
+        }
 
         stopMicrophone();
 
