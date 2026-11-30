@@ -28,7 +28,13 @@ jobs:
         working-directory: android
         run: gradle --no-daemon assembleDebug
       - name: Verify APK exists
-        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          for asset in index.html ambiance.css moteur.js atelier.html; do
+            unzip -p "$apk" "assets/$asset" > "$RUNNER_TEMP/mia-asset"
+            cmp "$asset" "$RUNNER_TEMP/mia-asset"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: mia-universe-android-debug
