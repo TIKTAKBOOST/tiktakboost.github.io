@@ -1,72 +1,128 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101522"><title>Studio vidéo LTX-2.5 | Mia Universe</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101522"><title>Studio vidéo | Mia Universe</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0d1220;color:#f5f7ff}*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:linear-gradient(150deg,#141c32,#0d1220 55%)}header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px clamp(16px,4vw,36px);border-bottom:1px solid #35435d}a{color:#9fe6ff}header a{font-weight:700;text-decoration:none}nav{display:flex;flex-wrap:wrap;gap:16px}main{max-width:1180px;margin:auto;padding:22px 14px 120px}h1{font-size:clamp(1.7rem,5vw,3rem);margin:0 0 10px}p{line-height:1.55;color:#cbd6e8}.panel{background:#171f32;border:1px solid #3b4b65;border-radius:18px;padding:clamp(15px,3vw,24px);margin:14px 0}.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.primary{display:inline-block;background:#b8f46e;color:#132017;font-weight:800;border-radius:12px;padding:14px 18px;text-decoration:none;border:0}.secondary{display:inline-block;border:1px solid #86b9d1;border-radius:12px;padding:13px 17px;text-decoration:none}.hint{font-size:.92rem}.embed{width:100%;height:min(78dvh,880px);min-height:550px;border:1px solid #465b78;border-radius:14px;background:#0b0e18}textarea{width:100%;min-height:100px;border-radius:12px;background:#0e1728;border:1px solid #455b79;color:white;padding:13px;font:inherit;resize:vertical}button{background:#263b53;border:1px solid #66809c;border-radius:10px;padding:12px 15px;color:white;font:inherit;cursor:pointer}#mia-floating-head{position:fixed;right:12px;bottom:14px;width:94px;height:94px;border:2px solid #7acfe6;border-radius:50%;overflow:hidden;background:#14192c;z-index:10;box-shadow:0 5px 22px #0009}#mia-floating-head iframe{display:block;width:100%;height:100%;border:0;pointer-events:none}@media(max-width:700px){.embed{min-height:640px;height:78dvh}#mia-floating-head{width:76px;height:76px}}
-</style><style>#mia-floating-head{display:none!important}</style></head><body>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0d1220;color:#f5f7ff}*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:linear-gradient(150deg,#141c32,#0d1220 55%)}header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px clamp(16px,4vw,36px);border-bottom:1px solid #35435d}a{color:#9fe6ff}header a{font-weight:700;text-decoration:none}nav{display:flex;flex-wrap:wrap;gap:16px}main{max-width:1180px;margin:auto;padding:22px 14px 120px}h1{font-size:clamp(1.7rem,5vw,3rem);margin:0 0 10px}p{line-height:1.55;color:#cbd6e8}.panel{background:#171f32;border:1px solid #3b4b65;border-radius:18px;padding:clamp(15px,3vw,24px);margin:14px 0}.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.primary{display:inline-block;background:#b8f46e;color:#132017;font-weight:800;border-radius:12px;padding:14px 18px;text-decoration:none;border:0}.secondary{display:inline-block;border:1px solid #86b9d1;border-radius:12px;padding:13px 17px;text-decoration:none}.hint{font-size:.92rem}textarea{width:100%;min-height:100px;border-radius:12px;background:#0e1728;border:1px solid #455b79;color:white;padding:13px;font:inherit;resize:vertical}button{background:#263b53;border:1px solid #66809c;border-radius:10px;padding:12px 15px;color:white;font:inherit;cursor:pointer}
+</style></head><body>
 <header><a href="index.html">Mia Universe</a><nav aria-label="Navigation"><a href="index.html">Accueil Mia</a><a href="atelier.html" aria-current="page">Studio vidéo</a><a href="conditions.html">Conditions</a><a href="confidentialite.html">Confidentialité</a></nav></header>
-<main><h1>Studio vidéo IA — LTX-2.5</h1><p>Un seul moteur vidéo dans cet atelier. Crée une véritable séquence animée à partir d'une description. Le calcul est effectué par un service tiers sur GPU partagé ; disponibilité et quotas non garantis.</p>
-<section class="panel"><h2>Créer une vidéo</h2><form id="video-form"><label for="prompt">Décris ta scène</label><textarea id="prompt" required maxlength="2500" placeholder="Un chat roux marche dans un jardin ensoleillé, caméra stable, mouvement naturel."></textarea><div class="actions"><label for="duration">Durée</label><select id="duration" style="padding:12px;border-radius:10px;background:#0e1728;color:white;border:1px solid #455b79"><option value="1">1 seconde</option><option value="2" selected>2 secondes</option><option value="3">3 secondes</option><option value="5">5 secondes</option></select><button class="primary" type="submit" id="generate">Générer ma vidéo</button><button type="button" id="cancel" hidden>Annuler l’attente</button></div></form><p id="status" role="status" aria-live="polite">Prêt. La génération s'effectue à distance avec LTX-2.5, sans ouvrir d'autre site.</p><div id="result" hidden><h2>Ta vidéo</h2><video id="video" controls playsinline preload="metadata" style="width:100%;max-height:68dvh;border-radius:12px;background:black"></video><p><button id="download" class="primary" type="button" disabled>Télécharger la vidéo MP4</button></p><p id="result-info" class="hint"></p></div></section>
-<p class="hint">Le calcul reste hébergé sur un GPU public LTX-2.5. Le téléchargement dépend de la disponibilité du fichier MP4 chez le fournisseur.</p></main>
+<main><h1>Studio vidéo</h1><p>Décris une scène pour créer un clip animé. Le rendu peut attendre qu’un GPU se libère.</p>
+<section class="panel"><h2>Créer une vidéo</h2><form id="video-form"><label for="prompt">Décris ta scène</label><textarea id="prompt" required maxlength="2500" placeholder="Un chat roux marche dans un jardin ensoleillé, caméra stable, mouvement naturel."></textarea><div class="actions"><label for="duration">Durée</label><select id="duration" style="padding:12px;border-radius:10px;background:#0e1728;color:white;border:1px solid #455b79"><option value="1">1 seconde</option><option value="2" selected>2 secondes</option><option value="3">3 secondes</option><option value="5">5 secondes</option></select><button class="primary" type="submit" id="generate">Générer ma vidéo</button></div></form><p id="status" role="status" aria-live="polite">Décris ta scène pour lancer la génération.</p><div id="result" class="panel" hidden><h2>Aperçu de ta vidéo</h2><video id="video" controls playsinline preload="metadata" style="width:100%;max-height:68dvh;border-radius:12px;background:black"></video><p><button id="download" class="primary" type="button" disabled>Télécharger la vidéo MP4</button></p><p id="result-info" class="hint"></p></div></section>
+<p class="hint">La disponibilité du rendu dépend de la capacité du GPU partagé.</p></main>
 
 <script type="module">
 import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
-const form=document.getElementById("video-form"),prompt=document.getElementById("prompt"),duration=document.getElementById("duration"),status=document.getElementById("status"),result=document.getElementById("result"),video=document.getElementById("video"),download=document.getElementById("download"),info=document.getElementById("result-info"),button=document.getElementById("generate"),cancel=document.getElementById("cancel");
-let running=false,job=null,videoUrl="",downloadObjectUrl="";
-function releaseDownload(){if(downloadObjectUrl){URL.revokeObjectURL(downloadObjectUrl);downloadObjectUrl=""}}
-function setBusy(v){running=v;button.disabled=v;cancel.hidden=true}
-function getVideoFile(value){
- if(!value)return null;
- if(typeof value==="string"){
-  const s=value.trim();
-  if(/^https:\/\//i.test(s))return s;
-  if(s.startsWith("/gradio_api/file=")||s.startsWith("/file="))return s;
-  if(/\.mp4(?:[?#]|$)/i.test(s))return "/gradio_api/file="+encodeURI(s);
-  return null;
- }
- if(typeof value==="object")return getVideoFile(value.video)||getVideoFile(value.url)||getVideoFile(value.path)||getVideoFile(value.name);
- return null;
+
+const form = document.getElementById("video-form");
+const prompt = document.getElementById("prompt");
+const duration = document.getElementById("duration");
+const status = document.getElementById("status");
+const result = document.getElementById("result");
+const video = document.getElementById("video");
+const download = document.getElementById("download");
+const info = document.getElementById("result-info");
+const button = document.getElementById("generate");
+
+const provider = new URL("https://lightricks-ltx-2-5.hf.space/");
+let objectUrl = "";
+
+function resetResult() {
+  result.hidden = true;
+  download.disabled = true;
+  info.textContent = "";
+  video.removeAttribute("src");
+  video.load();
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = "";
 }
-form.addEventListener("submit",async e=>{e.preventDefault();if(running)return;const description=prompt.value.trim();if(!description)return;setBusy(true);result.hidden=true;releaseDownload();videoUrl="";download.disabled=true;video.removeAttribute("src");video.load();status.textContent="Connexion au moteur LTX-2.5…";try{
-const app=await Client.connect("Lightricks/LTX-2.5");
-status.textContent="Demande envoyée au GPU partagé. Attente du résultat…";
-const args=[description,null,832,512,Number(duration.value),42,"conv",false,true,false];
-const reply=await app.predict("/run",args);
-const data=reply.data||[];
-const candidates=[];
-function collect(v){
- if(!v)return;
- if(typeof v==="string"){const f=getVideoFile(v);if(f)candidates.push(f);return;}
- if(Array.isArray(v)){v.forEach(collect);return;}
- if(typeof v==="object"){
-  for(const k of ["video","url","path","name","data","value","file"])if(v[k])collect(v[k]);
- }
+
+function getVideoUrl(output) {
+  const file = output?.video ?? output;
+  // Use Gradio's public URL. The path field can be an internal server path.
+  const value = typeof file === "string" ? file : file?.url;
+  if (!value) throw new Error("Le moteur n’a fourni aucun lien vidéo.");
+  const url = new URL(value, provider);
+  if (url.origin !== provider.origin || url.username || url.password) {
+    throw new Error("L’adresse du fichier vidéo est inattendue.");
+  }
+  return url.href;
 }
-collect(data);
-if(!candidates.length)throw Error("Réponse API sans fichier MP4 : "+JSON.stringify(data).slice(0,700));
-let lastError="";
-for(const file of [...new Set(candidates.filter(Boolean))]){try{const url=new URL(file,"https://lightricks-ltx-2-5.hf.space/");if(url.protocol!=="https:")continue;status.textContent="Récupération du MP4…";const response=await fetch(url.href);if(!response.ok)throw Error("HTTP "+response.status);const blob=await response.blob();const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());if(header.length<12||String.fromCharCode(...header.slice(4,8))!=="ftyp")throw Error("Réponse non MP4 : "+blob.type+" ("+blob.size+" octets)");videoUrl=url.href;downloadObjectUrl=URL.createObjectURL(new Blob([blob],{type:"video/mp4"}));video.src=downloadObjectUrl;download.disabled=false;info.textContent=typeof data[3]==="string"?data[3]:"Résultat LTX-2.5";result.hidden=false;status.textContent="MP4 récupéré. Lecture et téléchargement disponibles.";break;}catch(e){lastError=e.message;}}
-if(!downloadObjectUrl)throw Error("Récupération MP4 : "+lastError);
-}catch(err){status.textContent="Génération indisponible : "+(err?.message||String(err))+".";result.hidden=true;}finally{job=null;setBusy(false)}});
-download.addEventListener("click",async()=>{if(!videoUrl)return;download.disabled=true;const original=download.textContent;download.textContent="Préparation du MP4…";try{
-  const response=await fetch(downloadObjectUrl);
-  if(!response.ok)throw Error("HTTP "+response.status);
-  const blob=await response.blob();
-  const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
-  if(header.length<12||String.fromCharCode(...header.slice(4,8))!=="ftyp")throw Error("La réponse du serveur ne contient pas un fichier MP4 valide");
-  const link=document.createElement("a");link.href=downloadObjectUrl;link.download="mia-universe-ltx25.mp4";document.body.append(link);link.click();link.remove();
-  status.textContent="Téléchargement MP4 demandé à ton navigateur.";
-}catch(error){
-  status.textContent="Téléchargement impossible : "+error.message+". Aucune redirection externe.";
-}finally{download.disabled=false;download.textContent=original}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const description = prompt.value.trim();
+  if (!description || button.disabled) return;
+  button.disabled = true;
+  resetResult();
+  let fetchingFile = false;
+  status.textContent = "Connexion au moteur vidéo…";
+  try {
+    const app = await Client.connect("Lightricks/LTX-2.5");
+    status.textContent = "Demande envoyée. En attente du rendu sur GPU…";
+    const args = [description, null, 832, 512, Number(duration.value), 42, "conv", false, true, false];
+    const reply = await app.predict("/run", args);
+
+    fetchingFile = true;
+    status.textContent = "Récupération du MP4…";
+    const response = await fetch(getVideoUrl(reply.data?.[0]));
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("Le fournisseur refuse l’accès au fichier (HTTP " + response.status + ").");
+    }
+    if (!response.ok) throw new Error("Le fichier est indisponible (HTTP " + response.status + ").");
+
+    const blob = await response.blob();
+    const header = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+    if (header.length < 12 || String.fromCharCode(...header.slice(4, 8)) !== "ftyp") {
+      throw new Error("Le fichier reçu n’est pas un MP4 valide.");
+    }
+
+    objectUrl = URL.createObjectURL(new Blob([blob], {type: "video/mp4"}));
+    video.src = objectUrl;
+    result.hidden = false;
+    status.textContent = "Vérification de la lecture…";
+  } catch (error) {
+    const message = error?.message ?? String(error);
+    console.warn("Studio vidéo", message);
+    if (!fetchingFile && /quota|zerogpu|429/i.test(message)) {
+      status.textContent = "Capacité GPU temporairement indisponible. Réessaie plus tard.";
+    } else {
+      status.textContent = (fetchingFile ? "Téléchargement impossible. " : "Génération indisponible. ") + message;
+    }
+  } finally {
+    button.disabled = false;
+  }
 });
-// Une commande vocale passée par Mia préremplit et lance automatiquement la génération.
-const incoming=new URLSearchParams(location.search).get("videoPrompt");
-if(incoming&&incoming.trim()){
-  prompt.value=incoming.trim().slice(0,2500);
-  history.replaceState(null,"",location.pathname);
-  status.textContent="Mia a reçu ta demande. Lancement de LTX-2.5…";
+
+video.addEventListener("loadedmetadata", () => {
+  if (!objectUrl || video.currentSrc !== objectUrl) return;
+  if (!video.videoWidth || !Number.isFinite(video.duration) || video.duration <= 0) {
+    resetResult();
+    status.textContent = "Le fichier reçu ne contient pas de piste vidéo lisible.";
+    return;
+  }
+  info.textContent = "Durée du clip " + video.duration.toLocaleString("fr-FR", {maximumFractionDigits: 2}) + " s";
+  download.disabled = false;
+  status.textContent = "Ta vidéo est prête.";
+});
+
+video.addEventListener("error", () => {
+  if (!objectUrl || video.currentSrc !== objectUrl) return;
+  resetResult();
+  status.textContent = "Ce fichier vidéo ne peut pas être lu sur cet appareil.";
+});
+
+download.addEventListener("click", () => {
+  if (!objectUrl || download.disabled) return;
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = "mia-universe.mp4";
+  document.body.append(link);
+  link.click();
+  link.remove();
+});
+
+const incoming = new URLSearchParams(location.search).get("videoPrompt")?.trim();
+if (incoming) {
+  prompt.value = incoming.slice(0, 2500);
+  history.replaceState(null, "", location.pathname);
   form.requestSubmit();
 }
-cancel.addEventListener("click",()=>{if(job&&typeof job.cancel==="function")job.cancel().catch(()=>{});status.textContent="Annulation demandée au moteur. L’attente peut prendre quelques instants."});
-video.addEventListener("error",()=>{status.textContent="La vidéo a été générée mais son fichier est inaccessible depuis le lecteur. Le fournisseur doit autoriser son téléchargement.";});
 </script></body></html>
