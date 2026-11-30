@@ -14,7 +14,18 @@ const form=document.getElementById("video-form"),prompt=document.getElementById(
 let running=false,job=null,videoUrl="",downloadObjectUrl="";
 function releaseDownload(){if(downloadObjectUrl){URL.revokeObjectURL(downloadObjectUrl);downloadObjectUrl=""}}
 function setBusy(v){running=v;button.disabled=v;cancel.hidden=true}
-function getVideoFile(value){if(!value)return null;if(typeof value==="string"){if(/^https?:\/\//i.test(value))return value;if(value.startsWith("/gradio_api/file=")||value.startsWith("/file="))return value;if(/\.mp4$/i.test(value))return "/gradio_api/file="+encodeURI(value);return null;}if(typeof value==="object")return getVideoFile(value.video)||getVideoFile(value.url)||getVideoFile(value.path);return null;}
+function getVideoFile(value){
+ if(!value)return null;
+ if(typeof value==="string"){
+  const s=value.trim();
+  if(/^https:\/\//i.test(s))return s;
+  if(s.startsWith("/gradio_api/file=")||s.startsWith("/file="))return s;
+  if(/\.mp4(?:[?#]|$)/i.test(s))return "/gradio_api/file="+encodeURI(s);
+  return null;
+ }
+ if(typeof value==="object")return getVideoFile(value.video)||getVideoFile(value.url)||getVideoFile(value.path)||getVideoFile(value.name);
+ return null;
+}
 form.addEventListener("submit",async e=>{e.preventDefault();if(running)return;const description=prompt.value.trim();if(!description)return;setBusy(true);result.hidden=true;releaseDownload();videoUrl="";download.disabled=true;video.removeAttribute("src");video.load();status.textContent="Connexion au moteur LTX-2.5…";try{
 const app=await Client.connect("Lightricks/LTX-2.5");
 status.textContent="Demande envoyée au GPU partagé. Attente du résultat…";
@@ -22,7 +33,14 @@ const args=[description,null,832,512,Number(duration.value),42,"conv",false,true
 const reply=await app.predict("/run",args);
 const data=reply.data||[];
 const candidates=[];
-function collect(v){if(!v)return;if(typeof v==="string"){if(/\.mp4(?:[?#]|$)/i.test(v))candidates.push(getVideoFile(v));return;}if(typeof v==="object"){if(v.video)collect(v.video);if(v.url&&(/\.mp4(?:[?#]|$)/i.test(v.url)||/\.mp4$/i.test(v.path||"")))candidates.push(getVideoFile(v));if(v.path)collect(v.path);if(Array.isArray(v))v.forEach(collect);}}
+function collect(v){
+ if(!v)return;
+ if(typeof v==="string"){const f=getVideoFile(v);if(f)candidates.push(f);return;}
+ if(Array.isArray(v)){v.forEach(collect);return;}
+ if(typeof v==="object"){
+  for(const k of ["video","url","path","name","data","value","file"])if(v[k])collect(v[k]);
+ }
+}
 collect(data);
 if(!candidates.length)throw Error("Réponse API sans fichier MP4 : "+JSON.stringify(data).slice(0,700));
 let lastError="";
