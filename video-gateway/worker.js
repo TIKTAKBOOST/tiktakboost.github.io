@@ -17,6 +17,16 @@ export default {
    const limit=await env.VIDEO_LIMITER.limit({key:ip});
    if(!limit.success) return reply({error:"Quota temporaire atteint"},429);
    const body=await request.json();
+   if(body.action==="result"){
+    if(typeof body.jobId!=="string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(body.jobId)) return reply({error:"Identifiant invalide"},400);
+    const base=new URL(env.HF_SPACE);
+    if(base.protocol!=="https:" || !base.hostname.endsWith(".hf.space")) return reply({error:"Configuration invalide"},503);
+    const auth={};
+    if(env.HF_TOKEN) auth.Authorization="Bearer "+env.HF_TOKEN;
+    const upstream=await fetch(new URL("/gradio_api/call/"+encodeURIComponent(env.HF_API_NAME)+"/"+encodeURIComponent(body.jobId),base),{headers:auth,redirect:"error"});
+    if(!upstream.ok || !upstream.body) return reply({error:"Résultat indisponible"},502);
+    return new Response(upstream.body,{headers:{...headers,"Content-Type":"text/event-stream; charset=utf-8"}});
+   }
    if(typeof body.prompt!=="string" || !body.prompt.trim() || body.prompt.length>2000) return reply({error:"Description invalide"},400);
    const base=new URL(env.HF_SPACE);
    if(base.protocol!=="https:" || !base.hostname.endsWith(".hf.space")) return reply({error:"Configuration invalide"},503);
