@@ -1740,7 +1740,7 @@ async function autoWelcome() {
         }
     } catch {}
 }
-document.addEventListener("visibilitychange", autoWelcome);
+/* Accueil vocal automatique désactivé à la demande. */
 function activateWelcome(event) {
     if (greetingStarted || busy || history.length || !byId("voice").checked ||
         event.target.closest("button, a, input, summary") || byId("message").value) return;
@@ -1752,7 +1752,7 @@ byId("message").addEventListener("focus", () => {
 });
 byId("message").value="";
 refresh();reportAvailability();
-autoWelcome();
+/* Pas de salutation automatique. */
 window.addEventListener("load",preloadModel,{once:true});
 const deckPages={"decouverte.html":"Découverte","atelier.html":"Atelier vidéo","conditions.html":"Conditions","confidentialite.html":"Confidentialité"};
 function openDeck(page){if(!Object.hasOwn(deckPages,page))return;byId("deck-title").textContent=deckPages[page];byId("bridge-view").hidden=false;document.querySelector(".mia-home").classList.add("deck-open");byId("deck-frame").src=page+"?embedded=1";}
@@ -1794,6 +1794,24 @@ const initialDeck=new URLSearchParams(location.search).get("module");if(initialD
 #mia-donation-dialog h2{font-size:1rem!important;margin-bottom:5px!important}
 #mia-donation-dialog p{font-size:.75rem!important;margin:5px 0!important}
 #mia-donation-link{font-size:.8rem!important;padding:8px 12px!important}
+</style>
+<style id="mia-mobile-recovery-20261130">
+/* Rétablissement : accueil visible, pas de panneau de don occupant la page */
+@media(max-width:760px){
+ html,body{height:100dvh!important;overflow:hidden!important}
+ body{display:flex!important;flex-direction:column!important}
+ .site-header{height:54px!important;min-height:54px!important;flex:0 0 54px!important}
+ .bridge-label,body>footer{display:none!important}
+ main.mia-home:not(.deck-open){display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,60fr) minmax(0,40fr)!important;flex:1 1 auto!important;height:calc(100dvh - 54px)!important;max-height:calc(100dvh - 54px)!important;min-height:0!important;gap:4px!important;padding:4px!important;overflow:hidden!important}
+ main.mia-home:not(.deck-open)>#avatar{display:block!important;grid-column:1!important;grid-row:1!important;position:relative!important;width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;flex:none!important;overflow:hidden!important;visibility:visible!important}
+ main.mia-home:not(.deck-open)>.studio{display:flex!important;grid-column:1!important;grid-row:2!important;flex-direction:column!important;height:100%!important;max-height:none!important;min-height:0!important;flex:none!important;overflow:auto!important;padding:4px!important}
+ main.mia-home:not(.deck-open) #conversation{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow:auto!important}
+ main.mia-home:not(.deck-open) .controls{padding:3px!important}
+ main.mia-home:not(.deck-open) .bar{padding:3px!important}
+ main.mia-home:not(.deck-open) .privacy-note{display:none!important}
+ #avatar .mia-3d-host{display:block!important;position:absolute!important;inset:0!important;min-height:100%!important}
+}
+#welcome{display:none!important}
 </style>
 <div id="mia-donation-overlay" hidden>
 <section id="mia-donation-dialog" role="dialog" aria-modal="true" aria-labelledby="mia-donation-title">
