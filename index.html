@@ -1343,7 +1343,7 @@ function startListening() {
 
         clearTimeout(pauseTimer);
 
-        if (event.error === "no-speech") { status("Je n’ai pas entendu de question. Réessaie."); return; }
+        if (event.error === "no-speech") { status("Je n’ai pas entendu de question. Mia réécoute…"); return; }
 
         stopMicrophone();
 
@@ -1378,6 +1378,9 @@ function startListening() {
                 return;
             }
 
+            // Envoyer la transcription après l'arrêt effectif du micro.
+            // Le formulaire refuse explicitement tout envoi tant que listening=true.
+            status("Question reçue : Mia cherche sa réponse…");
             byId("composer").requestSubmit();
 
         } else {
@@ -1495,6 +1498,7 @@ byId("mic").onclick = () => {
         streamQueue = [];
         voiceInterrupted = true;
         silenceMia();
+        if (busy) { status("Mia termine sa réponse…"); return; }
         startListening();
         return;
     }
