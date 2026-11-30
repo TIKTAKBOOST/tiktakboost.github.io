@@ -54,11 +54,11 @@ public class MainActivity extends Activity {
  private void retryListening(SpeechRecognizer source, int delay) {
   if (recognizer != source) return;
   releaseMicrophone();
-  if (foreground && liveListening && !miaSpeaking) microphoneHandler.postDelayed(listenAgain, delay);
+  if (foreground && liveListening ) microphoneHandler.postDelayed(listenAgain, delay);
  }
 
  private void startLiveListening() {
-  if (!foreground || !liveListening || miaSpeaking || recognizer != null || web == null || !home(web.getUrl())
+  if (!foreground || !liveListening || recognizer != null || web == null || !home(web.getUrl())
       || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
 
   try {
@@ -147,11 +147,11 @@ public class MainActivity extends Activity {
       startLiveListening();
      }
      break;
-    case "stop": voice.stop(); miaSpeaking = false; if (foreground && liveListening) microphoneHandler.postDelayed(listenAgain, 350); break;
+    case "stop": voice.stop(); miaSpeaking = false; break;
     case "say":
      JSONObject line = new JSONObject(data);
      miaSpeaking = true;
-     releaseMicrophone();
+     // Keep speech recognition active for user barge-in while Mia is speaking.
      if (!frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
          line.getString("id")) == TextToSpeech.ERROR) { miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 350); return "Voix française Android indisponible."; }
      break;
