@@ -14,7 +14,7 @@ const ctx=canvas.getContext('2d');if(!ctx){status.textContent='Canvas non dispon
 const mime=['video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
 if(!mime){stream.getTracks().forEach(t=>t.stop());status.textContent='Format WebM non pris en charge sur cet appareil.';return}
 btn.disabled=true;status.textContent='Création locale en cours (5 secondes)…';
-const video=byId('mia-auto-video'),download=byId('mia-auto-download'),open=byId('mia-auto-open');
+const video=byId('mia-local-video'),download=byId('mia-local-download');
 try{
 const chunks=[],rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:1800000});
 rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
@@ -34,7 +34,7 @@ rec.start(250);rafId=requestAnimationFrame(frame);
 await new Promise(r=>setTimeout(r,duration+350));cancelAnimationFrame(rafId);if(rec.state!=='inactive')rec.stop();await finished;
 const blob=new Blob(chunks,{type:'video/webm'});if(blob.size<1000)throw Error('Fichier vidéo vide');
 if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(blob);
-video.src=objectUrl;video.hidden=false;video.load();download.href=objectUrl;download.download='mia-universe-animation.webm';download.hidden=false;open.hidden=true;
+video.src=objectUrl;video.hidden=false;video.load();download.href=objectUrl;download.download='mia-universe-animation.webm';download.hidden=false;
 status.textContent='Vidéo animée prête : téléchargement WebM disponible. Ce mode ne génère pas de scènes photoréalistes.';
 if(window.MiaVault?.save)try{await MiaVault.save(blob,'Animation MIA '+new Date().toLocaleString('fr-FR'))}catch{}
 }catch(e){status.textContent='Export impossible : '+(e.message||e)}finally{if(typeof rafId!=='undefined')cancelAnimationFrame(rafId);stream.getTracks().forEach(t=>t.stop());btn.disabled=false}
