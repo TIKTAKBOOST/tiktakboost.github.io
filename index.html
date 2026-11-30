@@ -660,7 +660,7 @@ let voiceStart = 0;
 let lastHeard = -Infinity;
 let currentUtterance = null;
 
-const SILENCE_DELAY = 1100;
+const SILENCE_DELAY = 1500;
 const RESTART_DELAY = 300;
 
 const channel =
@@ -717,7 +717,7 @@ function createEngine() {
 
     if (engine) return;
 
-    engine = new Worker("./moteur.js?v=mia08", {type:"module"});
+    engine = new Worker("./moteur.js?v=mia09", {type:"module"});
 
     engine.onmessage = ({ data }) => {
         if (data.type === "status") { status(data.message); return; }
@@ -727,7 +727,7 @@ function createEngine() {
             byId("conversation").scrollTop = byId("conversation").scrollHeight;
             const rest = data.text.slice(spoken.length);
             const match = rest.match(/^[\s\S]*?[.!?](?=\s)/);
-            if (match && byId("voice").checked && !voiceInterrupted) {
+            if (false && match && byId("voice").checked && !voiceInterrupted) {
                 spoken += match[0]; streamQueue.push(match[0].trim()); playStream();
             }
             return;
@@ -1125,7 +1125,7 @@ function voiceRank(v) {
 globalThis.speechSynthesis?.getVoices();
 
 function speak(content) {
- if(heleneSecret && byId("voice").checked){void speakHelene(content);return;}
+ // Une seule voix française pour toutes les réponses.
 
     if (
         !globalThis.speechSynthesis ||
@@ -1194,6 +1194,7 @@ function speak(content) {
         animateLips(utterance);
 
         status("Mia te parle…");
+        if (session) scheduleListening();
     };
 
     utterance.onboundary = event => {
@@ -1348,7 +1349,6 @@ function startListening() {
         !session ||
         busy ||
         recognition ||
-        currentUtterance ||
         !SpeechRecognition
     ) return;
 
@@ -1358,7 +1358,7 @@ function startListening() {
 
     rec.lang = "fr-FR";
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
 
     let pauseTimer = null;
     let transcript = "";
@@ -1388,6 +1388,7 @@ function startListening() {
     rec.onsoundstart = () => status("Un son est détecté. Mia essaie de reconnaître les mots.");
 
     rec.onspeechstart = () => {
+        if (currentUtterance) { streamQueue = []; voiceInterrupted = true; silenceMia(); }
         status("Voix détectée. Mia transcrit ta question…");
 
         clearTimeout(pauseTimer);
@@ -1415,12 +1416,7 @@ function startListening() {
         // Une transcription définitive doit déclencher la réponse sans
         // attendre indéfiniment un nouvel événement de silence Android.
         const last = event.results[event.results.length - 1];
-        if (last?.isFinal && transcript.trim()) {
-            clearTimeout(pauseTimer);
-            try { rec.stop(); } catch {}
-        } else {
-            endAfterPause();
-        }
+        endAfterPause();
     };
 
     rec.onerror = event => {
@@ -1761,7 +1757,7 @@ async function autoWelcome() {
             !byId("message").value && document.activeElement !== byId("message")) {
             session = true;
             refresh();
-            if (!currentUtterance) scheduleListening();
+            scheduleListening();
         }
     } catch {}
 }
