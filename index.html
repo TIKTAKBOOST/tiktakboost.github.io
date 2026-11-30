@@ -460,7 +460,7 @@ body{background:radial-gradient(ellipse at 30% 35%,#172b4c 0,transparent 45%),#0
                 </p>
 
                 <button id="hear" type="button">
-                    Écouter le bonjour
+                    Tester la voix (message préenregistré)
                 </button>
 
             </div>
@@ -1358,6 +1358,7 @@ function startListening() {
         if (!session) return;
 
         if (transcript.trim()) {
+            status("Question reconnue. Mia prépare sa réponse…");
 
             if (handleVoiceCommand(transcript)) {
 
@@ -1380,7 +1381,7 @@ function startListening() {
 
         listening = true;
 
-        status("Mia t'écoute…");
+        status("Mia t’écoute… Parle, puis attends la transcription.");
 
         refresh();
 
