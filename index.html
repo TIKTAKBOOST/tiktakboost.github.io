@@ -405,6 +405,19 @@ main.mia-home #status{margin:0}
 main.mia-home textarea{max-height:46px;resize:none}
 #avatar .live-subtitles{bottom:8px;max-height:48px}
 }
+</style><style id="mia-visibility-repair">
+/* Garantit un portrait visible si le modèle 3D ne charge pas. */
+#avatar .mia-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;z-index:1;display:block;visibility:visible}
+#avatar.mia-3d-active .mia-fallback{visibility:hidden}
+#avatar .mia-3d-host{z-index:2}
+#mia-donation-overlay[hidden]{display:none!important}
+@media(max-width:760px){
+html,body{height:100dvh;overflow:hidden}
+body{min-height:0;display:flex;flex-direction:column}
+main.mia-home:not(.deck-open){flex:1 1 auto!important;height:auto!important;max-height:none!important;min-height:0!important;grid-template-rows:minmax(0,55fr) minmax(0,45fr)!important}
+main.mia-home:not(.deck-open)>#avatar{min-height:0!important;height:100%!important}
+main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!important}
+}
 </style></head>
 
 <body>
@@ -432,7 +445,7 @@ main.mia-home textarea{max-height:46px;resize:none}
          role="img"
          aria-label="Portrait néon animé de Mia">
 
-        <div class="live-top" aria-hidden="true"><span class="live-pill">MIA EN DIRECT</span><span class="live-name">STUDIO IA</span></div><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
+        <div class="live-top" aria-hidden="true"><span class="live-pill">MIA EN DIRECT</span><span class="live-name">STUDIO IA</span></div><img class="mia-neon mia-fallback" src="mia-regard.webp" alt="Mia, assistante virtuelle" loading="eager" decoding="async"><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
         <span id="mia-3d-status" class="mia-3d-status">Chargement de l'avatar 3D…</span>
     </div>
 
