@@ -1399,7 +1399,7 @@ function startListening() {
 
         listening = true;
 
-        status("Mia t’écoute… Parle, puis attends la transcription.");
+        status("Microphone activé. Dis « Bonjour Mia » : les mots doivent apparaître dans le champ.");
 
         refresh();
 
@@ -1515,14 +1515,17 @@ byId("mic").onclick = () => {
 
     session = true;
 
-    preloadModel();
-
-    refresh();
-
-    if (!currentUtterance) {
-
-        startListening();
+    // Le message de bienvenue ne doit jamais empêcher l'activation du micro.
+    // Sur mobile, un appui utilisateur doit interrompre le bonjour et écouter.
+    if (currentUtterance) {
+        streamQueue = [];
+        voiceInterrupted = true;
+        silenceMia();
     }
+
+    preloadModel();
+    refresh();
+    startListening();
 };
 
 byId("voice").onchange = () => {
