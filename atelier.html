@@ -20,20 +20,20 @@ const app=await Client.connect("Lightricks/LTX-2.5");
 status.textContent="Demande envoyée au GPU partagé. Attente du résultat…";
 job=app.submit("/run",[description,null,832,512,Number(duration.value),42,"conv",false,true,false]);
 let finished=false;
-for await(const msg of job){if(msg.type==="status"){if(msg.stage==="error")throw Error(msg.message||"Erreur du moteur");status.textContent=msg.stage==="pending"?"En file d’attente GPU…":msg.stage==="generating"?"Génération vidéo en cours…":"Traitement en cours…";}if(msg.type==="data"){const data=msg.data||[];const file=getVideoFile(data[0]);if(!file)throw Error("Le moteur n’a pas fourni de fichier vidéo accessible.");const url=new URL(file, "https://lightricks-ltx-2-5.hf.space/");if(!["https:","http:"].includes(url.protocol))throw Error("Adresse vidéo invalide.");videoUrl=url.href;video.src=videoUrl;download.disabled=false;info.textContent=data[3]||"Résultat LTX-2.5";result.hidden=false;status.textContent="Génération terminée. Lis la vidéo ou utilise le bouton de téléchargement.";finished=true;break;}}
-if(!finished)throw Error("Aucun fichier vidéo renvoyé par le moteur.");
-}catch(err){status.textContent="Génération indisponible : "+(err?.message||String(err))+". Le GPU public peut être occupé ou limité. Réessaie plus tard.";result.hidden=true;}finally{job=null;setBusy(false)}});
+for await(const msg of job){if(msg.type==="status"){if(msg.stage==="error")throw Error(msg.message||"Erreur du moteur");status.textContent=msg.stage==="pending"?"En file d’attente GPU…":msg.stage==="generating"?"Génération vidéo en cours…":"Traitement en cours…";}if(msg.type==="data"){const data=msg.data||[];const file=getVideoFile(data[1]);if(!file){status.textContent="Attente de la deuxième sortie vidéo LTX-2.5…";continue;}const url=new URL(file, "https://lightricks-ltx-2-5.hf.space/");if(!["https:","http:"].includes(url.protocol))throw Error("Adresse vidéo invalide.");videoUrl=url.href;video.src=videoUrl;download.disabled=false;info.textContent=data[3]||"Résultat LTX-2.5";result.hidden=false;status.textContent="Génération terminée. Lis la vidéo ou utilise le bouton de téléchargement.";finished=true;break;}}
+if(!finished)throw Error("La deuxième sortie vidéo est absente de la réponse du moteur.");
+}catch(err){status.textContent="Génération indisponible : "+(err?.message||String(err))+".";result.hidden=true;}finally{job=null;setBusy(false)}});
 download.addEventListener("click",async()=>{if(!videoUrl)return;download.disabled=true;const original=download.textContent;download.textContent="Préparation du MP4…";try{
   const response=await fetch(videoUrl,{mode:"cors",credentials:"omit"});
   if(!response.ok)throw Error("HTTP "+response.status);
   const blob=await response.blob();
-  if(!blob.size||(!blob.type.startsWith("video/")&&blob.size<10000))throw Error("Fichier vidéo invalide");
+  const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+  if(header.length<12||String.fromCharCode(...header.slice(4,8))!=="ftyp")throw Error("La réponse du serveur ne contient pas un fichier MP4 valide");
   releaseDownload();downloadObjectUrl=URL.createObjectURL(blob);
   const link=document.createElement("a");link.href=downloadObjectUrl;link.download="mia-universe-ltx25.mp4";document.body.append(link);link.click();link.remove();
   status.textContent="Téléchargement MP4 demandé à ton navigateur.";
 }catch(error){
-  status.textContent="Le navigateur ne peut pas récupérer le MP4 directement ("+error.message+"). Tentative d’ouverture du fichier original dans un nouvel onglet.";
-  window.open(videoUrl,"_blank","noopener,noreferrer");
+  status.textContent="Téléchargement impossible : "+error.message+". Le fichier peut être protégé ou expiré. Aucune redirection externe.";
 }finally{download.disabled=false;download.textContent=original}
 });
 // Une commande vocale passée par Mia préremplit et lance automatiquement la génération.
