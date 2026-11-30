@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
  private boolean foreground;
  private boolean liveListening;
  private boolean localRecognition;
- private boolean miaSpeaking;
+ private volatile boolean miaSpeaking;
  private int recognitionFailures;
 
  private void releaseMicrophone() {
@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
      miaSpeaking = true;
      releaseMicrophone();
      if (!frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
-         line.getString("id")) == TextToSpeech.ERROR) return "Voix française Android indisponible.";
+         line.getString("id")) == TextToSpeech.ERROR) { miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 350); return "Voix française Android indisponible."; }
      break;
     case "open":
      startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
