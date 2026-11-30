@@ -864,7 +864,25 @@ function preloadModel() {
     }
 }
 
+async function miaSourcedSearch(question) {
+    const subject=question.replace(/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia)\s*(?:sur|des informations sur|à propos de)?\s*/i,'').trim();
+    if(!subject) return 'Indique le sujet que tu souhaites rechercher.';
+    const endpoint='https://fr.wikipedia.org/w/api.php?origin=*&action=query&generator=search&gsrsearch='+encodeURIComponent(subject)+'&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&exchars=450&format=json';
+    const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);
+    try {
+        const response=await fetch(endpoint,{signal:controller.signal});
+        if(!response.ok)throw new Error('Service indisponible');
+        const json=await response.json();const pages=Object.values(json.query?.pages||{}).sort((a,b)=>(a.index??99)-(b.index??99));
+        if(!pages.length)return 'Je n’ai pas trouvé de résultat sur Wikipédia pour '+subject+'. Tu peux reformuler ta recherche.';
+        return 'Voici des informations issues de Wikipédia (elles ne constituent pas une recherche web exhaustive ni une actualité vérifiée) :\\n'+pages.map(p=>p.title+' : '+(p.extract||'Résumé indisponible').slice(0,450)+'\\nSource : https://fr.wikipedia.org/?curid='+encodeURIComponent(p.pageid)).join('\\n\\n');
+    } finally {clearTimeout(timeout)}
+}
+
 function answerQuestion(question) {
+    if (/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia)\\b/i.test(question.trim())) {
+        return miaSourcedSearch(question).catch(()=> 'La recherche Wikipédia est momentanément indisponible. Réessaie plus tard.');
+    }
+
 
     createEngine();
 
