@@ -1535,6 +1535,23 @@ byId("composer").onsubmit = async event => {
 
     if (handleVoiceCommand(question)) return;
 
+    // Demande de création vidéo : transfert direct vers le seul moteur LTX-2.5.
+    // Ne pas confondre avec une question sur les vidéos ou le montage.
+    const videoRequest = question.match(/^(?:(?:mia[, ]+)?(?:peux[- ]tu |pourrais[- ]tu |s['’]il te pla[iî]t |je voudrais (?:que tu )?|j['’]aimerais (?:que tu )?)?)(?:cr[ée]e?|g[ée]n[èe]re?|fais(?:[- ]moi)?|fabrique|produis)\s+(?:moi\s+|une\s+|un\s+|la\s+|le\s+|des\s+|petite\s+|courte\s+)*(?:vid[ée]o|clip|film|s[ée]quence)(?:\s+(?:de|sur|avec|qui montre|montrant|o[uù]|dans laquelle|dans lequel|:|,))?\s*(.*)$/i);
+    if (videoRequest) {
+        const description = videoRequest[1].trim();
+        if (!description) {
+            addMessage("user", question);
+            addMessage("assistant", "Bien sûr. Décris-moi la scène que tu veux créer, par exemple : une chatte blanche qui marche dans un jardin.");
+            if (byId("voice").checked) speak("Décris-moi la scène que tu veux créer.");
+            return;
+        }
+        addMessage("user", question);
+        addMessage("assistant", "Je lance la création de ta vidéo avec LTX-2.5 dans le studio Mia.");
+        window.location.assign("atelier.html?videoPrompt=" + encodeURIComponent(description));
+        return;
+    }
+
     busy = true;
 
     const version = turnVersion;
