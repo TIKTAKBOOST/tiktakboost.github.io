@@ -536,7 +536,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
             </div>
             <details id="mia-local-guide" hidden>
                 <summary>Consulter Mia hors ligne</summary>
-                <p>Relis tes échanges ci-dessus ou écris « retrouve » suivi d’un mot de ta conversation. Tu peux aussi demander une courte trame de vidéo.</p>
+                <p>Relis tes échanges ci-dessus ou écris « retrouve » suivi d’un mot de ta conversation. Tu peux aussi demander une courte trame de vidéo. Les autres questions sont gardées sur le téléphone, puis envoyées au service de Mia à la reconnexion.</p>
             </details>
             <p id="status" role="status">
                 Initialisation de Mia…
@@ -699,7 +699,7 @@ if (nativeVoice) {
     if (liveVoice) {
         try { liveMicWanted = localStorage.getItem(micPreference) !== "true"; } catch {}
         byId("mia-local-guide").hidden = false;
-        document.addEventListener("visibilitychange", syncLiveMic);
+        document.addEventListener("visibilitychange", () => { syncLiveMic(); void replayOfflineQuestions(); });
     }
     byId("android-connection-toggle").onclick = () => {
         networkAllowed = !networkAllowed;
@@ -707,6 +707,7 @@ if (nativeVoice) {
         if (!networkAllowed) disconnectMia();
         else reportAvailability();
         syncLiveMic();
+        if (networkAllowed) void replayOfflineQuestions();
     };
 }
 function disconnectMia() {
@@ -725,7 +726,7 @@ function disconnectMia() {
     reportAvailability();
 }
 window.addEventListener("offline", () => { disconnectMia(); syncLiveMic(); });
-window.addEventListener("online", () => { reportAvailability(); syncLiveMic(); });
+window.addEventListener("online", () => { reportAvailability(); syncLiveMic(); void replayOfflineQuestions(); });
 window.miaAndroidEvent = (kind, value) => {
     if (kind === "live-question" || kind === "partial-question") {
         handleLiveSpeech(kind, value);
@@ -1695,6 +1696,54 @@ function startListening() {
    ENVOI DES MESSAGES
    ========================================= */
 
+const offlineQueueKey = "mia.android.pending-questions.v1";
+let offlineQueue = [];
+let replayingOfflineQuestions = false;
+if (liveVoice) {
+    try {
+        const saved = JSON.parse(localStorage.getItem(offlineQueueKey) || "[]");
+        if (Array.isArray(saved)) offlineQueue = saved.filter(q => typeof q === "string").slice(0, 20);
+    } catch {}
+}
+function persistOfflineQueue(next) {
+    try {
+        localStorage.setItem(offlineQueueKey, JSON.stringify(next));
+        offlineQueue = next;
+        return true;
+    } catch { return false; }
+}
+async function replayOfflineQuestions() {
+    if (!liveVoice || busy || replayingOfflineQuestions || !offlineQueue.length
+        || !networkAllowed || !navigator.onLine || document.hidden) return;
+    replayingOfflineQuestions = true;
+    busy = true;
+    refresh();
+    try {
+        while (offlineQueue.length && networkAllowed && navigator.onLine && !document.hidden) {
+            const question = offlineQueue[0];
+            status("Mia reprend les questions enregistrées hors ligne…");
+            const answer = await answerQuestion(question);
+            if (!networkAllowed || !navigator.onLine) break;
+            history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:answer}];
+            saveHistory();
+            addMessage("user", question);
+            addMessage("assistant", answer);
+            miaLiveCaption(answer);
+            if (!persistOfflineQueue(offlineQueue.slice(1))) {
+                status("La réponse est affichée. La file locale n’a pas pu être mise à jour.");
+                return;
+            }
+        }
+        status(offlineQueue.length ? "Questions conservées en attente." : "Tes questions hors ligne ont reçu une réponse.");
+    } catch {
+        status("Les questions restent en attente. Mia réessaiera à la prochaine reconnexion.");
+    } finally {
+        replayingOfflineQuestions = false;
+        busy = false;
+        refresh();
+    }
+}
+
 function offlineAnswer(question) {
     const request = normalizeCommand(question);
     const lookup = request.match(/^(?:mia )?(?:retrouve|cherche dans (?:mon|l) historique|historique)\s+(.+)$/);
@@ -1710,7 +1759,9 @@ function offlineAnswer(question) {
     if (/^(mia )?(bonjour|salut|bonsoir)$/.test(request)) {
         return "Bonjour ! En mode local, je peux t’aider à retrouver un échange ou te donner une trame de vidéo.";
     }
-    return "Pour cette question, reconnecte-moi. En attendant, dis « retrouve » suivi d’un sujet pour chercher dans ton historique.";
+    if (offlineQueue.length >= 20) return "La file locale contient déjà vingt questions. Reconnecte-moi pour les envoyer.";
+    if (!persistOfflineQueue([...offlineQueue, question])) return "Je n’ai pas pu enregistrer ta question. Note-la pour réessayer après la reconnexion.";
+    return "J’ai gardé ta question. Je chercherai la réponse quand je serai reconnectée.";
 }
 
 byId("composer").onsubmit = async event => {
@@ -1915,6 +1966,7 @@ byId("reset").onclick = () => {
     silenceMia();
 
     history = [];
+    if (liveVoice) persistOfflineQueue([]);
     saveHistory();
     attachedText = ""; lastReply = ""; byId("attachment-info").textContent = "";
 
@@ -2050,7 +2102,7 @@ refresh();reportAvailability();
 /* Au chargement, Mia demande l'autorisation du microphone et commence à écouter.
    Le navigateur doit toujours afficher sa demande d'autorisation : aucun accès silencieux. */
 async function activateMicrophoneOnArrival() {
-    if (liveVoice) { syncLiveMic(); return; }
+    if (liveVoice) { syncLiveMic(); void replayOfflineQuestions(); return; }
     if (nativeVoice) return;
     if (!navigator.mediaDevices?.getUserMedia) {
         status("Micro automatique indisponible dans ce navigateur. Utilise le bouton microphone.");
