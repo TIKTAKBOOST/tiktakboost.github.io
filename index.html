@@ -2099,5 +2099,102 @@ main.mia-home:not(.deck-open) > #avatar::after {
 }
 </style>
 
+
+<style id="mia-android-full-mobile-shell-20261130">
+/* Coque mobile complète Mia Universe : logo, navigation, scène copilote et conversation. */
+html,body{width:100%;min-height:100%;overflow-x:hidden}
+.site-header{
+ position:sticky!important;top:0!important;z-index:80!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ gap:7px!important;padding:8px 10px!important;min-height:0!important;
+ background:linear-gradient(180deg,#0b1424f5,#101827f2)!important;
+ border-bottom:1px solid #8ec9ef38!important;
+ backdrop-filter:blur(14px);
+}
+.site-header .brand{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ min-height:34px!important;font-size:clamp(18px,5vw,23px)!important;
+ letter-spacing:.045em!important;font-weight:850!important;
+}
+.site-header .portrait-mark{width:25px!important;height:25px!important;margin-right:8px!important}
+.site-header .site-nav{
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:7px!important;width:100%!important;
+ overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;
+ padding:2px 1px 5px!important;scrollbar-width:none!important;
+ -webkit-overflow-scrolling:touch;
+}
+.site-header .site-nav::-webkit-scrollbar{display:none}
+.site-header .site-nav a{
+ flex:0 0 auto!important;padding:7px 10px!important;border-radius:999px!important;
+ background:#17263a!important;border:1px solid #8ec9ef26!important;
+ font-size:12px!important;text-decoration:none!important;
+}
+.mia-support-bar{top:100px!important;max-width:calc(100vw - 24px)!important}
+.mia-support-bar a{font-size:11px!important;padding:7px 12px!important}
+.bridge-label{display:none!important}
+main.mia-home:not(.deck-open){
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:minmax(205px,42svh) minmax(230px,1fr)!important;
+ align-content:stretch!important;gap:7px!important;
+ width:100%!important;height:calc(100svh - 154px)!important;
+ min-height:430px!important;max-height:none!important;
+ margin:0!important;padding:7px!important;overflow:hidden!important;
+}
+main.mia-home:not(.deck-open)>#avatar{
+ grid-column:1!important;grid-row:1!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ max-height:none!important;border-radius:16px!important;overflow:hidden!important;
+}
+main.mia-home:not(.deck-open)>.studio{
+ grid-column:1!important;grid-row:2!important;
+ display:flex!important;flex-direction:column!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ max-height:none!important;border-radius:16px!important;overflow:hidden!important;
+}
+main.mia-home:not(.deck-open)>.studio>.bar{
+ flex:0 0 auto!important;display:flex!important;align-items:center!important;
+ justify-content:space-between!important;gap:7px!important;padding:7px 9px!important;
+}
+main.mia-home:not(.deck-open)>.studio>.bar button,
+main.mia-home:not(.deck-open)>.studio>.bar label{font-size:12px!important}
+main.mia-home:not(.deck-open)>.studio>#conversation{
+ display:flex!important;flex:1 1 0!important;min-height:0!important;
+ max-height:none!important;overflow-y:auto!important;padding:10px!important;
+ overscroll-behavior:contain;
+}
+main.mia-home:not(.deck-open)>.studio>.controls{
+ flex:0 0 auto!important;padding:8px!important;
+}
+main.mia-home:not(.deck-open)>.studio #status{font-size:11px!important;margin:0 0 5px!important}
+main.mia-home:not(.deck-open)>.studio #mic{
+ width:100%!important;min-height:40px!important;margin-bottom:6px!important;
+}
+main.mia-home:not(.deck-open)>.studio #composer{display:flex!important;gap:6px!important;align-items:stretch!important}
+main.mia-home:not(.deck-open)>.studio #message{
+ min-height:42px!important;max-height:86px!important;padding:9px!important;
+ font-size:16px!important;resize:none!important;
+}
+main.mia-home:not(.deck-open)>.studio #send{
+ flex:0 0 auto!important;min-width:68px!important;min-height:42px!important;
+}
+main.mia-home:not(.deck-open)>.studio .privacy-note{display:none!important}
+main.mia-home:not(.deck-open)>aside{display:none!important}
+#avatar .live-top{top:8px!important;left:9px!important;right:9px!important}
+#avatar .live-subtitles{bottom:24%!important;max-width:90%!important}
+@media(max-width:380px){
+ .site-header .site-nav a{font-size:11px!important;padding:6px 8px!important}
+ main.mia-home:not(.deck-open){grid-template-rows:minmax(175px,36svh) minmax(220px,1fr)!important;padding:5px!important}
+ main.mia-home:not(.deck-open)>.studio>.bar{padding:5px 6px!important}
+}
+@media(max-height:700px){
+ main.mia-home:not(.deck-open){grid-template-rows:minmax(145px,34svh) minmax(210px,1fr)!important;height:calc(100svh - 145px)!important}
+}
+@media(min-width:761px){
+ .site-header{position:relative!important;flex-direction:row!important}
+ main.mia-home:not(.deck-open){height:calc(100dvh - 70px)!important}
+}
+</style>
+
 </body>
 </html>
