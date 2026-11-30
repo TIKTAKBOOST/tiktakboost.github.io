@@ -3,6 +3,8 @@ import android.Manifest;
 import android.app.AlertDialog;
 import android.provider.Settings;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.Handler;
@@ -47,6 +49,19 @@ public class MainActivity extends Activity {
  private volatile boolean miaSpeaking;
  private int recognitionFailures;
 
+ private final BroadcastReceiver muteReceiver = new BroadcastReceiver() {
+  @Override public void onReceive(Context context, Intent intent) {
+   if (muted()) {
+    releaseMicrophone();
+    if (voice != null) voice.stop();
+    miaSpeaking = false;
+    signal("status", "Mia est en sourdine.");
+   } else if (foreground) {
+    signal("status", "Mia est réactivée.");
+    startLiveListening();
+   }
+  }
+ };
  private boolean muted() { return getSharedPreferences("mia_controls", MODE_PRIVATE).getBoolean("muted", false); }
  private void offerBubble() {
   if (Build.VERSION.SDK_INT < 23) return;
@@ -221,6 +236,9 @@ public class MainActivity extends Activity {
  }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
+  IntentFilter muteFilter = new IntentFilter("fr.tiktakboost.mia.MUTE_CHANGED");
+  if (Build.VERSION.SDK_INT >= 33) registerReceiver(muteReceiver, muteFilter, Context.RECEIVER_NOT_EXPORTED);
+  else registerReceiver(muteReceiver, muteFilter);
   voice = new TextToSpeech(this, code -> {
    if (code != TextToSpeech.SUCCESS || voice == null) return;
    frenchReady = voice.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE;
@@ -301,5 +319,5 @@ public class MainActivity extends Activity {
   else signal("mic-paused", "Autorise le microphone Android pour parler à Mia, ou utilise le clavier.");
  }
  @Override public void onBackPressed() { if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }
- @Override protected void onDestroy(){ releaseMicrophone(); if (voice != null) { voice.stop(); voice.shutdown(); } web.destroy(); web = null; super.onDestroy(); }
+ @Override protected void onDestroy(){ unregisterReceiver(muteReceiver); releaseMicrophone(); if (voice != null) { voice.stop(); voice.shutdown(); } web.destroy(); web = null; super.onDestroy(); }
 }
