@@ -1785,8 +1785,39 @@ byId("message").addEventListener("focus", () => {
 });
 byId("message").value="";
 refresh();reportAvailability();
-/* Pas de salutation automatique. */
-window.addEventListener("load",preloadModel,{once:true});
+/* Au chargement, Mia demande l'autorisation du microphone et commence à écouter.
+   Le navigateur doit toujours afficher sa demande d'autorisation : aucun accès silencieux. */
+async function activateMicrophoneOnArrival() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+        status("Micro automatique indisponible dans ce navigateur. Utilise le bouton microphone.");
+        return;
+    }
+    if (!SpeechRecognition) {
+        status("La reconnaissance vocale n'est pas prise en charge ici. Utilise le clavier ou un navigateur compatible.");
+        return;
+    }
+    try {
+        status("Autorise le microphone dans la fenêtre du navigateur pour parler directement à Mia.");
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(track => track.stop());
+        session = true;
+        channel?.postMessage("conversation");
+        preloadModel();
+        refresh();
+        startListening();
+    } catch (error) {
+        session = false;
+        refresh();
+        const message = error?.name === "NotAllowedError"
+            ? "Le microphone n'a pas été autorisé. Autorise-le dans les paramètres du site, puis recharge la page."
+            : "Impossible d'activer le microphone automatiquement. Vérifie le microphone et les permissions du navigateur.";
+        status(message);
+    }
+}
+window.addEventListener("load", () => {
+    preloadModel();
+    void activateMicrophoneOnArrival();
+}, { once: true });
 const deckPages={"decouverte.html":"Découverte","atelier.html":"Atelier vidéo","conditions.html":"Conditions","confidentialite.html":"Confidentialité"};
 // Navigate to standalone pages instead of displaying an iframe over Mia's chat.
 function openDeck(page){if(Object.hasOwn(deckPages,page))window.location.assign(page);}
