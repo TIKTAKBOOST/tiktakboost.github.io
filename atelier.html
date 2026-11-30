@@ -22,6 +22,14 @@ let finished=false;
 for await(const msg of job){if(msg.type==="status"){if(msg.stage==="error")throw Error(msg.message||"Erreur du moteur");status.textContent=msg.stage==="pending"?"En file d’attente GPU…":msg.stage==="generating"?"Génération vidéo en cours…":"Traitement en cours…";}if(msg.type==="data"){const data=msg.data||[];const file=getVideoFile(data[0]);if(!file)throw Error("Le moteur n’a pas fourni de fichier vidéo accessible.");const url=new URL(file, "https://lightricks-ltx-2-5.hf.space/");if(!["https:","http:"].includes(url.protocol))throw Error("Adresse vidéo invalide.");video.src=url.href;download.href=url.href;info.textContent=data[3]||"Résultat LTX-2.5";result.hidden=false;status.textContent="Génération terminée. Lis la vidéo ou utilise le bouton de téléchargement.";finished=true;break;}}
 if(!finished)throw Error("Aucun fichier vidéo renvoyé par le moteur.");
 }catch(err){status.textContent="Génération indisponible : "+(err?.message||String(err))+". Le GPU public peut être occupé ou limité. Réessaie plus tard.";result.hidden=true;}finally{job=null;setBusy(false)}});
+// Une commande vocale passée par Mia préremplit et lance automatiquement la génération.
+const incoming=new URLSearchParams(location.search).get("videoPrompt");
+if(incoming&&incoming.trim()){
+  prompt.value=incoming.trim().slice(0,2500);
+  history.replaceState(null,"",location.pathname);
+  status.textContent="Mia a reçu ta demande. Lancement de LTX-2.5…";
+  form.requestSubmit();
+}
 cancel.addEventListener("click",()=>{if(job&&typeof job.cancel==="function")job.cancel().catch(()=>{});status.textContent="Annulation demandée au moteur. L’attente peut prendre quelques instants."});
 video.addEventListener("error",()=>{status.textContent="La vidéo a été générée mais son fichier est inaccessible depuis le lecteur. Le fournisseur doit autoriser son téléchargement.";});
 </script></body></html>
