@@ -147,12 +147,12 @@ public class MainActivity extends Activity {
       startLiveListening();
      }
      break;
-    case "stop": voice.stop(); miaSpeaking = false; break;
+    case "stop": if (voice != null) voice.stop(); miaSpeaking = false; break;
     case "say":
      JSONObject line = new JSONObject(data);
      miaSpeaking = true;
      // Keep speech recognition active for user barge-in while Mia is speaking.
-     if (!frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
+     if (voice == null || !frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
          line.getString("id")) == TextToSpeech.ERROR) { miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 350); return "Voix française Android indisponible."; }
      break;
     case "open":
