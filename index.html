@@ -1146,7 +1146,8 @@ function speak(content) {
         return;
     }
 
-    silenceMia();
+    // Do not cancel the speech engine between completed segments.
+    if (currentUtterance) silenceMia();
 
     const cleanText = content
         .replace(/(\d)\s*\*\s*(?=\d)/g, "$1 fois ")
@@ -1201,7 +1202,7 @@ function speak(content) {
         animateLips(utterance);
 
         status("Mia te parle…");
-        if (session) scheduleListening();
+        if (session && !recognition) scheduleListening();
     };
 
     utterance.onboundary = event => {
@@ -1227,7 +1228,7 @@ function speak(content) {
         if (!busy) scheduleListening();
     };
 
-    utterance.onerror = () => {
+    utterance.onerror = event => {
 
         if (currentUtterance !== utterance) return;
 
@@ -1243,7 +1244,9 @@ function speak(content) {
             status("La réponse est disponible dans la conversation.");
         }
 
-        scheduleListening();
+        if (streamQueue.length && !voiceInterrupted && event.error !== "not-allowed") {
+            setTimeout(playStream, 150);
+        } else scheduleListening();
     };
 
     speechSynthesis.speak(utterance);
@@ -1314,11 +1317,11 @@ function handleVoiceCommand(text) {
         .test(command)
     ) {
 
-        byId("voice").checked = false;
-
+        streamQueue = [];
+        voiceInterrupted = true;
         silenceMia();
 
-        status("Voix de Mia désactivée.");
+        status("Mia s’est arrêtée. Je t’écoute.");
 
         scheduleListening();
 
@@ -1425,8 +1428,9 @@ function startListening() {
             const echo = own.join(" ").includes(phrase);
             const final = fresh.length && fresh.every(result => result.isFinal);
             // Reject uncertain transcriptions and partial acoustic echoes.
-            const addressed = /^mia\b/.test(phrase) && novel.length >= 2;
-            const distinct = heard.length >= 5 && novel.length >= 3 && novel.length / heard.length >= 0.6;
+            const addressed = /^mia\b/.test(phrase) && novel.length >= 1;
+            // Speaker echo cannot reliably be distinguished from arbitrary speech on mobile.
+            const distinct = false;
             if (!final || !heard.length || echo || (!command && !addressed && !distinct)) {
                 transcript = "";
                 return;
@@ -1492,6 +1496,7 @@ function startListening() {
 
         if (!session) return;
 
+        if (currentUtterance) { scheduleListening(); return; }
         if (transcript.trim()) {
             status("Question reconnue. Mia prépare sa réponse…");
 
@@ -1730,9 +1735,7 @@ byId("message").onkeydown = event => {
 
 channel?.addEventListener("message", () => {
 
-    stopMicrophone();
-
-    silenceMia();
+    if (document.hidden) { stopMicrophone(); silenceMia(); }
 });
 
 window.addEventListener("pagehide", () => {
