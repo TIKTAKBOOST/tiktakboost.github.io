@@ -10,7 +10,7 @@ const prompt=byId('remote-prompt')?.value.trim();
 if(!prompt){status.textContent='Écris une description de la vidéo.';return}
 if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='Ce navigateur ne permet pas cet export. Essaie Chrome ou Firefox récent.';return}
 const canvas=document.createElement('canvas');canvas.width=540;canvas.height=960;
-const ctx=canvas.getContext('2d');const stream=canvas.captureStream(24);
+const ctx=canvas.getContext('2d');if(!ctx){status.textContent='Canvas non disponible.';return}const stream=canvas.captureStream(24);
 const mime=['video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
 if(!mime){stream.getTracks().forEach(t=>t.stop());status.textContent='Format WebM non pris en charge sur cet appareil.';return}
 btn.disabled=true;status.textContent='Création locale en cours (5 secondes)…';
@@ -19,24 +19,24 @@ try{
 const chunks=[],rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:1800000});
 rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
 const finished=new Promise((resolve,reject)=>{rec.onerror=()=>reject(new Error('Échec de l’encodage vidéo'));rec.onstop=()=>resolve()});
-const start=performance.now(),duration=5000;
+const duration=5000;let start=null,rafId=0;
 function frame(now){
-const t=Math.min(1,(now-start)/duration),w=canvas.width,h=canvas.height;
+if(start===null)start=now;const t=Math.min(1,(now-start)/duration),w=canvas.width,h=canvas.height;
 const grad=ctx.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#101125');grad.addColorStop(.55,'#252044');grad.addColorStop(1,'#0c182b');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
 for(let i=0;i<15;i++){const x=w*(.5+.45*Math.sin(i*12.7+t*2)),y=h*(.5+.45*Math.cos(i*8.3+t*1.4));ctx.fillStyle='rgba(37,244,238,.12)';ctx.beginPath();ctx.arc(x,y,10+i*3,0,Math.PI*2);ctx.fill()}
 ctx.textAlign='center';ctx.fillStyle='#25f4ee';ctx.font='bold 30px sans-serif';ctx.fillText('MIA UNIVERSE',w/2,125);
 const words=prompt.slice(0,240);ctx.font='bold 42px sans-serif';const lines=wrap(ctx,words,w-90);ctx.fillStyle='#fff';const top=h/2-(lines.length-1)*34;lines.forEach((line,i)=>{ctx.globalAlpha=Math.max(.15,Math.min(1,(t*5-i*.17)));ctx.fillText(line,w/2,top+i*68)});ctx.globalAlpha=1;
 ctx.fillStyle='#fe2c55';ctx.fillRect(50,h-150,(w-100)*t,8);
 ctx.font='22px sans-serif';ctx.fillStyle='#b8bed8';ctx.fillText('Création animée • 5 secondes',w/2,h-85);
-if(t<1)requestAnimationFrame(frame);
+if(t<1)rafId=requestAnimationFrame(frame);
 }
-rec.start(250);requestAnimationFrame(frame);
-await new Promise(r=>setTimeout(r,duration+250));if(rec.state!=='inactive')rec.stop();await finished;
+rec.start(250);rafId=requestAnimationFrame(frame);
+await new Promise(r=>setTimeout(r,duration+350));cancelAnimationFrame(rafId);if(rec.state!=='inactive')rec.stop();await finished;
 const blob=new Blob(chunks,{type:'video/webm'});if(blob.size<1000)throw Error('Fichier vidéo vide');
 if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(blob);
 video.src=objectUrl;video.hidden=false;video.load();download.href=objectUrl;download.download='mia-universe-animation.webm';download.hidden=false;open.hidden=true;
 status.textContent='Vidéo animée prête : téléchargement WebM disponible. Ce mode ne génère pas de scènes photoréalistes.';
 if(window.MiaVault?.save)try{await MiaVault.save(blob,'Animation MIA '+new Date().toLocaleString('fr-FR'))}catch{}
-}catch(e){status.textContent='Export impossible : '+(e.message||e)}finally{stream.getTracks().forEach(t=>t.stop());btn.disabled=false}
+}catch(e){status.textContent='Export impossible : '+(e.message||e)}finally{if(typeof rafId!=='undefined')cancelAnimationFrame(rafId);stream.getTracks().forEach(t=>t.stop());btn.disabled=false}
 });
 })();
