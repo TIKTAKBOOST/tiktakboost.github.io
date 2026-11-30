@@ -550,6 +550,11 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
             </div></details>
 
+            <div id="mia-files" hidden>
+                <button id="attach-text" type="button">Joindre un texte</button>
+                <button id="save-answer" type="button">Enregistrer la réponse (.txt)</button>
+                <span id="attachment-info"></span>
+            </div>
             <form id="composer">
 
                 <label for="message" class="sr-only">
@@ -603,6 +608,44 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
 const byId = id => document.getElementById(id);
 
+const nativeVoice = navigator.userAgent.includes("MiaNativeVoice/1");
+const deviceCommand = (action, data = "") => window.prompt("mia:" + action, data);
+let activeLine = 0;
+let attachedText = "";
+let lastReply = "";
+function showFiles(connected) {
+    byId("mia-files").hidden = !(connected && nativeVoice && navigator.onLine);
+}
+window.addEventListener("offline", () => showFiles(false));
+window.miaAndroidEvent = (kind, value) => {
+    if (kind === "question" && value.trim() && !busy) {
+        byId("message").value = value;
+        byId("composer").requestSubmit();
+    } else if (kind === "file") {
+        if (!value.trim() || value.includes("\0") || value.length > 2400) {
+            status("Choisis un texte UTF-8 de 2 400 caractères maximum.");
+            return;
+        }
+        attachedText = value;
+        byId("attachment-info").textContent = "Texte joint. Indique la modification souhaitée.";
+        byId("message").focus();
+    } else if (kind === "status") status(value);
+    else if (value === String(activeLine) && currentUtterance) {
+        if (kind === "start") currentUtterance.onstart();
+        if (kind === "end") currentUtterance.onend();
+        if (kind === "error") currentUtterance.onerror({error:"voix Android"});
+    }
+};
+byId("attach-text").onclick = () => {
+    const error = deviceCommand("open");
+    if (error) status(error);
+};
+byId("save-answer").onclick = () => {
+    if (lastReply) {
+        const error = deviceCommand("save", lastReply);
+        if (error) status(error);
+    }
+};
 const SpeechRecognition =
     globalThis.SpeechRecognition ||
     globalThis.webkitSpeechRecognition;
@@ -648,6 +691,16 @@ let busy = false;
 let pending = null;
 let responseTimer, preview = null, spoken = "", streamQueue = [], voiceInterrupted = false;
 let history = [];
+const memoryKey = "mia.conversation.v1";
+function saveHistory() {
+    try { localStorage.setItem(memoryKey, JSON.stringify(history)); }
+    catch { status("La mémoire locale du téléphone est indisponible."); }
+}
+try {
+    const saved = JSON.parse(localStorage.getItem(memoryKey) || "[]");
+    history = saved.filter(m => ["assistant","user"].includes(m.role) && typeof m.content === "string").slice(-100);
+    history.forEach(m => addMessage(m.role, m.content));
+} catch {}
 
 let recognition = null;
 let listening = false;
@@ -679,10 +732,10 @@ function refresh() {
 
     byId("reset").disabled = busy;
 
-    byId("mic").disabled = !SpeechRecognition;
+    byId("mic").disabled = busy || (!nativeVoice && !SpeechRecognition);
 
     byId("voice").disabled =
-        !globalThis.speechSynthesis;
+        !nativeVoice && !globalThis.speechSynthesis;
 
     byId("mic").textContent = session
         ? "Couper mon microphone"
@@ -788,6 +841,8 @@ function createEngine() {
             ready = true;
             loading = false;
 
+            lastReply = data.answer;
+            showFiles(true);
             pending?.resolve(data.answer);
             pending = null;
 
@@ -795,6 +850,7 @@ function createEngine() {
         }
 
         if (data.type === "error") {
+            showFiles(false);
 
             loading = false;
 
@@ -876,7 +932,7 @@ async function miaSourcedSearch(question) {
 }
 
 function answerQuestion(question) {
-    if (/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia)\b/i.test(question.trim())) {
+    if (!attachedText && /^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia)\b/i.test(question.trim())) {
         return miaSourcedSearch(question).catch(()=> 'La recherche Wikipédia est momentanément indisponible. Réessaie plus tard.');
     }
 
@@ -943,21 +999,6 @@ function answerQuestion(question) {
             ]
         });
 
-    }).then(answer => {
-
-        history = [
-
-            ...history.slice(-4),
-
-            user,
-
-            {
-                role: "assistant",
-                content: answer
-            }
-        ];
-
-        return answer;
     });
 }
 
@@ -1080,7 +1121,8 @@ function silenceMia() {
     byId("avatar").classList.remove("speaking");
     resetLips();
 
-    globalThis.speechSynthesis?.cancel();
+    if (nativeVoice) deviceCommand("stop");
+    else globalThis.speechSynthesis?.cancel();
 }
 
 // Priorité à une voix française native locale, sans voix multilingue.
@@ -1098,7 +1140,7 @@ function speak(content) {
  // Une seule voix française pour toutes les réponses.
 
     if (
-        !globalThis.speechSynthesis ||
+        (!nativeVoice && !globalThis.speechSynthesis) ||
         !byId("voice").checked
     ) {
 
@@ -1134,7 +1176,7 @@ function speak(content) {
     }
 
     const utterance =
-        new SpeechSynthesisUtterance(cleanText);
+        nativeVoice ? {text: cleanText} : new SpeechSynthesisUtterance(cleanText);
 
     // Mia conserve une voix française, indépendamment des accents du texte.
     const languageHint = "fr-FR";
@@ -1145,14 +1187,14 @@ function speak(content) {
     utterance.pitch = 1.0;
     utterance.volume = 1;
 
-    const frenchVoice = chooseMiaFrenchVoice();
+    const frenchVoice = nativeVoice ? null : chooseMiaFrenchVoice();
 
-    if (!frenchVoice) {
+    if (!nativeVoice && !frenchVoice) {
         status("Aucune voix française disponible sur cet appareil. Active une voix française dans les paramètres de synthèse vocale.");
         scheduleListening();
         return;
     }
-    utterance.voice = frenchVoice;
+    if (frenchVoice) utterance.voice = frenchVoice;
     utterance.lang = "fr-FR";
 
     currentUtterance = utterance;
@@ -1210,7 +1252,7 @@ function speak(content) {
             miaSpeechRetry++;
             const offset = Math.max(0, utterance.miaIndex || 0);
             streamQueue.unshift(utterance.text.slice(offset).trim() || utterance.text);
-            speechSynthesis.cancel();
+            if (nativeVoice) deviceCommand("stop"); else speechSynthesis.cancel();
             miaSpeechTimer = setTimeout(playStream, 250);
             return;
         }
@@ -1221,6 +1263,12 @@ function speak(content) {
         scheduleListening();
     }
     utterance.onerror = event => recover(event.error || "synthèse");
+    if (nativeVoice) {
+        const id = String(++activeLine);
+        const error = deviceCommand("say", JSON.stringify({id, text:cleanText}));
+        if (error) { streamQueue = []; currentUtterance = null; status(error); }
+        return;
+    }
     let idleSince = 0;
     const queuedAt = performance.now();
     miaSpeechWatchdog = setInterval(() => {
@@ -1540,7 +1588,7 @@ byId("composer").onsubmit = async event => {
     if (handleVoiceCommand(question)) return;
 
     // Génération vidéo indisponible : ne pas rediriger vers l'atelier.
-    const videoRequest = /(?:cr[ée]e|g[ée]n[èe]re|fabrique|produis|fais(?:-moi)?)\s+(?:une?\s+)?(?:vid[ée]o|clip|film)/i.test(question);
+    const videoRequest = !attachedText && /(?:cr[ée]e|g[ée]n[èe]re|fabrique|produis|fais(?:-moi)?)\s+(?:une?\s+)?(?:vid[ée]o|clip|film)/i.test(question);
     if (videoRequest) {
         addMessage("user", question);
         const notice = "La création de vidéos est actuellement en construction sur Mia Universe. Elle n'est pas encore disponible.";
@@ -1564,7 +1612,14 @@ byId("composer").onsubmit = async event => {
 
     try {
 
-        const answer = await answerQuestion(question);
+        const documentText = attachedText;
+        const prompt = documentText ? question + "\n\nTexte à transformer :\n" + documentText : question;
+        if (documentText && prompt.length > 3000) throw Error("Raccourcis la consigne ou le texte joint.");
+        const answer = await answerQuestion(prompt);
+        history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:answer}];
+        saveHistory();
+        if (documentText) { attachedText = ""; byId("attachment-info").textContent = ""; }
+        lastReply = answer;
 
         if (version !== turnVersion) return;
 
@@ -1615,6 +1670,13 @@ byId("composer").onsubmit = async event => {
    ========================================= */
 
 byId("mic").onclick = () => {
+    if (nativeVoice) {
+        silenceMia();
+        streamQueue = [];
+        const error = deviceCommand("listen");
+        if (error) status(error);
+        return;
+    }
 
     // Un appui sur le micro pendant que Mia parle interrompt la lecture,
     // sans désactiver la session vocale.
@@ -1688,6 +1750,8 @@ byId("reset").onclick = () => {
     silenceMia();
 
     history = [];
+    saveHistory();
+    attachedText = ""; lastReply = ""; byId("attachment-info").textContent = ""; showFiles(false);
 
     document.querySelectorAll(".bubble")
         .forEach(bubble => bubble.remove());
@@ -1821,6 +1885,7 @@ refresh();reportAvailability();
 /* Au chargement, Mia demande l'autorisation du microphone et commence à écouter.
    Le navigateur doit toujours afficher sa demande d'autorisation : aucun accès silencieux. */
 async function activateMicrophoneOnArrival() {
+    if (nativeVoice) return;
     if (!navigator.mediaDevices?.getUserMedia) {
         status("Micro automatique indisponible dans ce navigateur. Utilise le bouton microphone.");
         return;
@@ -1923,7 +1988,7 @@ if(initialDeck && Object.hasOwn(deckPages,initialDeck))window.location.replace(i
 function hide(){overlay.remove();previous?.focus?.()}
 close.addEventListener('click',hide);overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('mia-donation-overlay')&&!overlay.hidden)hide()});
-setTimeout(()=>{if(document.hidden||!document.getElementById('mia-donation-overlay'))return;const busy=!!document.querySelector('#avatar.speaking, #avatar[data-state="listening"]');if(busy)return;previous=document.activeElement;overlay.hidden=false;close.focus()},5000);
+setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-donation-overlay'))return;const busy=!!document.querySelector('#avatar.speaking, #avatar[data-state="listening"]');if(busy)return;previous=document.activeElement;overlay.hidden=false;close.focus()},5000);
 })();
 </script>
 <script type="module">
