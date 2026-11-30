@@ -1899,5 +1899,16 @@ main.mia-home.deck-open>.bridge-view{display:flex!important;grid-column:2!import
 main.mia-home.deck-open>.bridge-view[hidden]{display:none!important}
 @media(max-width:760px){main.mia-home.deck-open{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:clamp(110px,22svh,180px) minmax(0,1fr)!important;height:calc(100dvh - 56px)!important;padding:4px!important;gap:4px!important}main.mia-home.deck-open>#avatar{grid-column:1!important;grid-row:1!important;height:100%!important;min-height:0!important}main.mia-home.deck-open>.bridge-view{grid-column:1!important;grid-row:2!important}main.mia-home:not(.deck-open){height:calc(100dvh - 56px)!important}}
 </style>
+
+<style id="mia-bubble-mode">
+html:has(body.mia-bubble),body.mia-bubble{width:100%!important;height:100%!important;overflow:hidden!important;margin:0!important;background:transparent!important}
+body.mia-bubble>*:not(main){display:none!important}
+body.mia-bubble main.mia-home{display:block!important;position:fixed!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;background:transparent!important;overflow:hidden!important}
+body.mia-bubble main.mia-home>*:not(#avatar){display:none!important}
+body.mia-bubble main.mia-home>#avatar{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;overflow:hidden!important;background:#14192c!important}
+body.mia-bubble #avatar .live-top,body.mia-bubble #avatar .live-subtitles,body.mia-bubble #mia-3d-status{display:none!important}
+body.mia-bubble #mia-3d-host{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important}
+</style>
+<script>if(new URLSearchParams(location.search).has('mia-bubble'))document.addEventListener('DOMContentLoaded',()=>document.body.classList.add('mia-bubble'));</script>
 </body>
 </html>
