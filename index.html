@@ -694,11 +694,11 @@ let miaConnected = false;
 let networkAllowed = true;
 const connectionKey = "mia.android.connection-disabled";
 if (nativeVoice) {
-    try { networkAllowed = localStorage.getItem(connectionKey) !== "true"; } catch {}
-    byId("android-connection").hidden = false;
+    networkAllowed = true; // Connectivity follows Android/network state automatically
+    byId("android-connection").hidden = true;
     if (liveVoice) {
-        try { liveMicWanted = localStorage.getItem(micPreference) !== "true"; } catch {}
-        byId("mia-local-guide").hidden = false;
+        liveMicWanted = true; // Hands-free mode is always enabled on app launch
+        byId("mia-local-guide").hidden = true;
         document.addEventListener("visibilitychange", () => { syncLiveMic(); void replayOfflineQuestions(); });
     }
     byId("android-connection-toggle").onclick = () => {
@@ -2747,6 +2747,7 @@ body.mia-android-app:has(#message:focus) main.mia-home:not(.deck-open){
  }
 }
 </style>
+<style id="mia-essai6-handsfree">body.mia-android-app #mic,body.mia-android-app #android-connection,body.mia-android-app #mia-local-guide,body.mia-android-app .voice-settings{display:none!important}</style>
 <script id="mia-android-app-detection-20261130">
 (function(){
   if (navigator.userAgent.indexOf("MiaAndroidApp/1.0") !== -1) {
