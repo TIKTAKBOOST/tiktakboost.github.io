@@ -1310,6 +1310,7 @@ function startListening() {
     rec.onsoundstart = () => status("Un son est détecté. Mia essaie de reconnaître les mots.");
 
     rec.onspeechstart = () => {
+        status("Voix détectée. Mia transcrit ta question…");
 
         clearTimeout(pauseTimer);
 
@@ -1331,6 +1332,7 @@ function startListening() {
 
         byId("message").value =
             transcript.slice(0, 4000);
+        status("Mia a entendu : " + transcript.slice(0, 90));
 
         // Une transcription définitive doit déclencher la réponse sans
         // attendre indéfiniment un nouvel événement de silence Android.
