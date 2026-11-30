@@ -1,0 +1,41 @@
+name: Mia Essai 6 Android APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '*.html'
+      - '*.css'
+      - '*.js'
+      - '*.webp'
+      - '.github/workflows/mia-android-apk.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Validate Android project
+        run: |
+          test -f android/settings.gradle
+          test -f android/app/src/main/AndroidManifest.xml
+          test -f index.html
+      - name: Compile Mia Essai 6
+        working-directory: android
+        run: gradle --no-daemon assemblePreview
+      - name: Upload APK for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: mia-essai-6-apk
+          path: android/app/build/outputs/apk/preview/*.apk
+          if-no-files-found: error
