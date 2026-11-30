@@ -1056,7 +1056,16 @@ function animateLips(utterance) {
 
 function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
-    speak(streamQueue.shift());
+    const next = streamQueue.shift();
+    // Short utterances avoid mobile speech engines stopping long responses.
+    if (next.length > 240) {
+        let cut = next.lastIndexOf(" ", 240);
+        if (cut < 1) cut = 240;
+        streamQueue.unshift(next.slice(cut).trim());
+        speak(next.slice(0, cut).trim());
+    } else {
+        speak(next);
+    }
 }
 let heleneSecret="",heleneAudio=null,heleneAbort=null,heleneUrl=null;
 function stopHelene(){voiceMeter?.disconnect();voiceMeter=null;heleneAbort?.abort();heleneAbort=null;if(heleneAudio){heleneAudio.pause();heleneAudio.miaSource?.disconnect();heleneAudio=null;}if(heleneUrl){URL.revokeObjectURL(heleneUrl);heleneUrl=null;}}
@@ -1402,21 +1411,23 @@ function startListening() {
 
         clearTimeout(pauseTimer);
 
-        transcript = Array.from(
-            event.results,
-            result => result[0].transcript
-        ).join(" ").trim();
-
+        // Only consume new results; previous final results may contain Mia's echo.
+        const fresh = Array.from(event.results).slice(event.resultIndex || 0);
+        const incoming = fresh.map(result => result[0].transcript).join(" ").trim();
         if (currentUtterance) {
             const words = t => normalizeCommand(t).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
-            const heard = words(transcript);
+            const heard = words(incoming);
             const own = words(currentUtterance.text || "");
             const ownSet = new Set(own);
-            const novel = heard.filter(w => !ownSet.has(w));
-            const command = /^(mia )?(stop|silence|tais toi|arrete|arrete de parler)$/.test(words(transcript).join(" "));
-            const echo = own.join(" ").includes(heard.join(" "));
-            const final = event.results[event.results.length - 1].isFinal;
-            if (!heard.length || echo || (!command && !(final && heard.length >= 3 && novel.length >= 2))) {
+            const novel = heard.filter(w => w.length >= 3 && !ownSet.has(w));
+            const phrase = heard.join(" ");
+            const command = /^(mia )?(stop|silence|tais toi|arrete|arrete de parler|attends)$/.test(phrase);
+            const echo = own.join(" ").includes(phrase);
+            const final = fresh.length && fresh.every(result => result.isFinal);
+            // Reject uncertain transcriptions and partial acoustic echoes.
+            const addressed = /^mia\b/.test(phrase) && novel.length >= 2;
+            const distinct = heard.length >= 5 && novel.length >= 3 && novel.length / heard.length >= 0.6;
+            if (!final || !heard.length || echo || (!command && !addressed && !distinct)) {
                 transcript = "";
                 return;
             }
@@ -1429,6 +1440,9 @@ function startListening() {
                 try { rec.stop(); } catch {}
                 return;
             }
+            transcript = incoming;
+        } else {
+            transcript = incoming;
         }
 
         byId("message").value =
@@ -1445,7 +1459,7 @@ function startListening() {
 
         clearTimeout(pauseTimer);
 
-        if (event.error === "no-speech") {
+        if (event.error === "no-speech" || event.error === "aborted") {
             status("Je n’ai pas entendu de question. Mia réécoute…");
             // L'événement onend relance la session sans bloquer l'utilisateur.
             return;
