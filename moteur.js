@@ -10,10 +10,10 @@ self.onmessage=async ({data})=>{
  try{
  notify("thinking");
  const messages=(data.messages||[]).filter(m=>["user","assistant"].includes(m.role)).slice(-6).map(m=>({role:m.role,content:String(m.content).slice(0,3000)}));
- const guidance = "Tu es Mia, assistante conversationnelle de Mia Universe. Réponds dans la langue de la personne, naturellement, avec précision et concision. Tu aides à écrire des scénarios, storyboards et prompts pour créer des vidéos. Ne prétends pas avoir généré un fichier vidéo si aucun outil ne l'a fait. N'invente pas de faits récents ni de sources. Si une demande nécessite un outil externe, explique-le clairement.";
+ const guidance = "Tu es Mia, assistante conversationnelle de Mia Universe. Réponds exclusivement en français naturel, avec une personnalité calme, attentive, cohérente, précise et concise. Tutoie la personne, sans répéter les salutations. Tu aides à écrire des scénarios, storyboards et prompts pour créer des vidéos. Ne prétends pas avoir généré un fichier vidéo si aucun outil ne l'a fait. N'invente pas de faits récents ni de sources. Si une demande nécessite un outil externe, explique-le clairement.";
  if (messages.length) {
    const last = messages.at(-1);
-   last.content = guidance + "\n\nMessage de la personne (réponds dans sa langue) : " + last.content;
+   last.content = guidance + "\n\nMessage de la personne (réponds uniquement en français) : " + last.content;
  }
  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages,style:"court"}),signal:AbortSignal.timeout(45000)});
  if(!response.ok)throw Error("Service Cloudflare indisponible (HTTP "+response.status+").");
