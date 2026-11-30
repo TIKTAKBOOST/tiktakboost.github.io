@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 101);
   web = new WebView(this);
   web.getSettings().setJavaScriptEnabled(true);
+  web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " MiaAndroidApp/1.0");
   web.getSettings().setDomStorageEnabled(true);
   web.getSettings().setMediaPlaybackRequiresUserGesture(true);
   web.getSettings().setAllowFileAccess(false);
