@@ -22,7 +22,18 @@ self.onmessage=async ({data})=>{
    "Pour une demande de code, adapte les étapes au niveau de la personne. Donne le chemin du fichier, un exemple copiable et un test simple. Une hypothèse doit être signalée. Ne prétends pas avoir exécuté le test.",
    "Message de la personne : " + last.content
  ].join("\n\n");
- const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages,style:"court"}),signal:AbortSignal.timeout(45000)});
+ const send = turns => fetch(endpoint, {
+   method: "POST",
+   headers: {"Content-Type":"application/json"},
+   body: JSON.stringify({messages:turns, style:"court"}),
+   signal: AbortSignal.timeout(45000)
+ });
+ let response = await send(messages);
+ if ([502, 503, 504].includes(response.status)) {
+   const question = data.messages.filter(turn => turn.role === "user").at(-1).content;
+   const retry = [...messages.slice(0, -1), {role:"user", content:String(question).slice(0,3000)}];
+   response = await send(retry);
+ }
  if(!response.ok)throw Error("Service Cloudflare indisponible (HTTP "+response.status+").");
  const result=await response.json();
  if(typeof result.reply!=="string"||!result.reply.trim())throw Error("Réponse vide.");

@@ -4,8 +4,13 @@ on:
     branches: [main]
     paths:
       - 'android/**'
+      - '*.html'
+      - '*.js'
+      - '*.webp'
+      - '*.css'
       - '.github/workflows/build-mia-android.yml'
   workflow_dispatch:
+  workflow_call:
 jobs:
   build:
     runs-on: ubuntu-latest

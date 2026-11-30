@@ -1644,6 +1644,7 @@ byId("composer").onsubmit = async event => {
 
         console.error(error);
         streamQueue = []; silenceMia();
+        stopMicrophone();
 
         status(
             "Mia n'a pas pu répondre : " +
@@ -1654,8 +1655,6 @@ byId("composer").onsubmit = async event => {
 
             input.value = question;
         }
-
-        stopMicrophone();
 
     } finally {
 
