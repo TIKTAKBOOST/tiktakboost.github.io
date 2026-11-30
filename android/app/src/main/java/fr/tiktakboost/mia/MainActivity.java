@@ -176,6 +176,11 @@ public class MainActivity extends Activity {
  private String command(String action, String data) {
   try {
    switch (action) {
+    case "task-start":
+     JSONObject task=new JSONObject(data);
+     return MiaTaskManager.startReminder(task.getString("label"),task.getInt("seconds"));
+    case "task-list": return MiaTaskManager.status();
+    case "task-cancel": return MiaTaskManager.cancel(Integer.parseInt(data));
     case "live-mic":
      liveListening = !"off".equals(data);
      localRecognition = "local".equals(data);
