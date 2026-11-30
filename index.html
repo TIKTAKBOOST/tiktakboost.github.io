@@ -1050,13 +1050,16 @@ function animateLips(utterance) {
     lipFrame = requestAnimationFrame(tick);
 }
 
+let miaSpeechWatchdog = null;
+let miaSpeechRetry = 0;
+let miaSpeechTimer = null;
 function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
     const next = streamQueue.shift();
     // Short utterances avoid mobile speech engines stopping long responses.
-    if (next.length > 240) {
-        let cut = next.lastIndexOf(" ", 240);
-        if (cut < 1) cut = 240;
+    if (next.length > 110) {
+        let cut = next.lastIndexOf(" ", 110);
+        if (cut < 1) cut = 110;
         streamQueue.unshift(next.slice(cut).trim());
         speak(next.slice(0, cut).trim());
     } else {
@@ -1065,6 +1068,7 @@ function playStream() {
 }
 function miaLiveCaption(text){const el=document.getElementById("mia-live-subtitles");if(el)el.textContent=String(text||"").trim().slice(0,240)||"Parle à Mia pour commencer…";}
 function silenceMia() {
+ clearInterval(miaSpeechWatchdog); clearTimeout(miaSpeechTimer); miaSpeechRetry = 0;
  miaLiveCaption("");
 
     currentUtterance = null;
@@ -1119,6 +1123,7 @@ function speak(content) {
 
     if (!cleanText) {
 
+        if (streamQueue.length) { playStream(); return; }
         scheduleListening();
 
         return;
@@ -1181,37 +1186,46 @@ function speak(content) {
 
         if (currentUtterance !== utterance) return;
 
+        clearInterval(miaSpeechWatchdog);
         currentUtterance = null;
-
+        miaSpeechRetry = 0;
         byId("avatar").classList.remove("speaking");
-    resetLips();
-
-        if (streamQueue.length && !voiceInterrupted) { playStream(); return; }
+        resetLips();
+        if (streamQueue.length && !voiceInterrupted) { miaSpeechTimer = setTimeout(playStream, 100); return; }
         reportAvailability();
         if (!busy) scheduleListening();
     };
 
-    utterance.onerror = event => {
-
+    function recover(error) {
         if (currentUtterance !== utterance) return;
-
+        clearInterval(miaSpeechWatchdog);
         currentUtterance = null;
-
         byId("avatar").classList.remove("speaking");
-    resetLips();
-
-        if (utterance.text === greetingText) {
-            greetingStarted = false;
-            status("Écris ta question ou touche la page pour entendre Mia.");
-        } else {
-            status("La réponse est disponible dans la conversation.");
+        resetLips();
+        if (!voiceInterrupted && byId("voice").checked && error !== "not-allowed" && miaSpeechRetry < 2) {
+            miaSpeechRetry++;
+            const offset = Math.max(0, utterance.miaIndex || 0);
+            streamQueue.unshift(utterance.text.slice(offset).trim() || utterance.text);
+            speechSynthesis.cancel();
+            miaSpeechTimer = setTimeout(playStream, 250);
+            return;
         }
-
-        if (streamQueue.length && !voiceInterrupted && event.error !== "not-allowed") {
-            setTimeout(playStream, 150);
-        } else scheduleListening();
-    };
-
+        streamQueue = [];
+        miaSpeechRetry = 0;
+        if (utterance.text === greetingText) greetingStarted = false;
+        status("Lecture vocale interrompue (" + error + "). La réponse reste affichée.");
+        scheduleListening();
+    }
+    utterance.onerror = event => recover(event.error || "synthèse");
+    let idleSince = 0;
+    const queuedAt = performance.now();
+    miaSpeechWatchdog = setInterval(() => {
+        if (currentUtterance !== utterance) { clearInterval(miaSpeechWatchdog); return; }
+        if (speechSynthesis.paused) speechSynthesis.resume();
+        if (speechSynthesis.speaking || speechSynthesis.pending) { idleSince = 0; return; }
+        if (!idleSince) idleSince = performance.now();
+        if (performance.now() - queuedAt > 2500 && performance.now() - idleSince > 1500) recover("moteur vocal arrêté");
+    }, 500);
     speechSynthesis.speak(utterance);
 }
 
@@ -1253,7 +1267,7 @@ function scheduleListening() {
 
     clearTimeout(listenTimer);
 
-    if (session && !currentUtterance && !speechSynthesis.speaking && !streamQueue.length) {
+    if (session && !busy && !currentUtterance && !speechSynthesis.speaking && !streamQueue.length) {
 
         listenTimer = setTimeout(
             startListening,
@@ -1375,6 +1389,7 @@ function startListening() {
     rec.onspeechend = endAfterPause;
 
     rec.onresult = event => {
+        if (recognition !== rec) return;
 
         lastHeard = performance.now();
 
@@ -1700,7 +1715,7 @@ byId("message").onkeydown = event => {
 
 channel?.addEventListener("message", () => {
 
-    if (document.hidden) { stopMicrophone(); silenceMia(); }
+    if (document.hidden && !currentUtterance && !streamQueue.length) { stopMicrophone(); }
 });
 
 window.addEventListener("pagehide", () => {
@@ -1893,7 +1908,7 @@ if(initialDeck && Object.hasOwn(deckPages,initialDeck))window.location.replace(i
 (()=>{const overlay=document.getElementById('mia-donation-overlay'),close=document.getElementById('mia-donation-close');let previous=null;
 function hide(){overlay.remove();previous?.focus?.()}
 close.addEventListener('click',hide);overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('mia-donation-overlay'))hide()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('mia-donation-overlay')&&!overlay.hidden)hide()});
 setTimeout(()=>{if(document.hidden||!document.getElementById('mia-donation-overlay'))return;const busy=!!document.querySelector('#avatar.speaking, #avatar[data-state="listening"]');if(busy)return;previous=document.activeElement;overlay.hidden=false;close.focus()},5000);
 })();
 </script>
