@@ -1768,12 +1768,12 @@ refresh();reportAvailability();
 /* Pas de salutation automatique. */
 window.addEventListener("load",preloadModel,{once:true});
 const deckPages={"decouverte.html":"Découverte","atelier.html":"Atelier vidéo","conditions.html":"Conditions","confidentialite.html":"Confidentialité"};
-function openDeck(page){if(!Object.hasOwn(deckPages,page))return;byId("deck-title").textContent=deckPages[page];byId("bridge-view").hidden=false;document.querySelector(".mia-home").classList.add("deck-open");byId("deck-frame").src=page+"?embedded=1";}
-function closeDeck(){byId("bridge-view").hidden=true;document.querySelector(".mia-home").classList.remove("deck-open");byId("deck-frame").removeAttribute("src");}
+// Navigate to standalone pages instead of displaying an iframe over Mia's chat.
+function openDeck(page){if(Object.hasOwn(deckPages,page))window.location.assign(page);}
+function closeDeck(){window.location.assign("index.html");}
 byId("deck-close").onclick=closeDeck;
-document.querySelectorAll("header a,footer a").forEach(a=>{const page=a.getAttribute("href");if(Object.hasOwn(deckPages,page))a.addEventListener("click",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();openDeck(page);});});
-byId("deck-frame").addEventListener("load",()=>{try{const doc=byId("deck-frame").contentDocument;doc.querySelectorAll("a[href]").forEach(a=>{const p=a.getAttribute("href");if(p==="index.html"||Object.hasOwn(deckPages,p))a.addEventListener("click",e=>{e.preventDefault();p==="index.html"?closeDeck():openDeck(p);});});}catch{}});
-const initialDeck=new URLSearchParams(location.search).get("module");if(initialDeck)openDeck(initialDeck);
+const initialDeck=new URLSearchParams(location.search).get("module");
+if(initialDeck && Object.hasOwn(deckPages,initialDeck))window.location.replace(initialDeck);
 </script>
 
 <style>
