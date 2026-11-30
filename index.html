@@ -657,7 +657,6 @@ function syncLiveMic() {
     if (error) status(error);
     refresh();
 }
-let pendingVoiceQuestion = "";
 let lastBargePartial = "";
 let bargePartialCount = 0;
 function handleLiveSpeech(kind, value) {
@@ -698,8 +697,8 @@ function handleLiveSpeech(kind, value) {
     const input = byId("message");
     if (document.activeElement === input && input.value.trim()) return;
     if (busy) {
-        pendingVoiceQuestion = value.slice(0, 4000);
-        status("Question reçue. Mia répondra dès qu’elle sera disponible.");
+        input.value = value.slice(0, 4000);
+        status("Question transcrite. Envoi possible à la fin de la réponse.");
         return;
     }
     input.value = value.slice(0, 4000);
