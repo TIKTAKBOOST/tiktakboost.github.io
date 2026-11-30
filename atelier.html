@@ -279,7 +279,7 @@ async function playScene(scene, index, destination) {
           else if(scene.image){const im=scene.image, scale=Math.max(canvas.width/im.naturalWidth,canvas.height/im.naturalHeight)*(1+0.12*Math.min(1,elapsed/end));const w=im.naturalWidth*scale,h=im.naturalHeight*scale;ctx.drawImage(im,(canvas.width-w)/2,(canvas.height-h)/2,w,h);}else drawText(title, caption, index, elapsed);
           if (video ? video.ended || video.currentTime >= end : elapsed >= end) resolve();
           else if (elapsed > end - start + 10) reject(new Error('La lecture du clip s’est interrompue.'));
-          else requestAnimationFrame(frame);
+          else setTimeout(() => frame(performance.now()), 33);
         } catch (error) {
           reject(error);
         }
@@ -307,13 +307,16 @@ async function play(exporting) {
   let recorder;
   let mix;
   try {
-    audioContext ??= new AudioContext();
-    await audioContext.resume();
-    mix = exporting ? audioContext.createMediaStreamDestination() : null;
+    const hasAudio = scenes.some(scene => scene.video);
+    if (hasAudio) {
+      audioContext ??= new AudioContext();
+      await Promise.race([audioContext.resume(), new Promise((_, reject) => setTimeout(() => reject(new Error('Initialisation audio trop longue.')), 12000))]);
+    }
+    mix = exporting && hasAudio ? audioContext.createMediaStreamDestination() : null;
     let complete;
     if (exporting) {
       stream = canvas.captureStream(30);
-      if (scenes.some(scene => scene.video)) stream.addTrack(mix.stream.getAudioTracks()[0]);
+      if (hasAudio) stream.addTrack(mix.stream.getAudioTracks()[0]);
       const mimeType = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find(type =>
         MediaRecorder.isTypeSupported(type));
       recorder = mimeType ? new MediaRecorder(stream, {mimeType}) : new MediaRecorder(stream);
@@ -326,11 +329,11 @@ async function play(exporting) {
       recorder.start();
     }
     for (const [index, scene] of scenes.entries()) {
-      await playScene(scene, index, mix ?? audioContext.destination);
+      await playScene(scene, index, mix ?? audioContext?.destination);
     }
     if (recorder) {
       if (recorder.state !== 'inactive') recorder.stop();
-      const blob = await complete;
+      const blob = await Promise.race([complete, new Promise((_, reject) => setTimeout(() => reject(new Error('L’export a dépassé le délai de finalisation du navigateur.')), 20000))]);
       if (!blob?.size) throw new Error('Le navigateur n’a pas produit de fichier vidéo.');
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       resultUrl = URL.createObjectURL(blob);
@@ -340,11 +343,12 @@ async function play(exporting) {
       download.href = resultUrl;
       download.download = blob.type.startsWith('video/mp4') ? 'mia-universe.mp4' : 'mia-universe.webm';
       download.hidden = false;
+      download.scrollIntoView({behavior:'smooth',block:'center'});
       try { await MiaVault.save(blob,'Création MIA '+new Date().toLocaleString('fr-FR')); } catch(e) { report('Vidéo exportée mais archive locale impossible : '+e.message); return; }
     }
     report(exporting ? 'Vidéo prête à télécharger et enregistrée dans Découverte.' : 'Aperçu terminé.');
   } catch (error) {
-    report(error.message);
+    report('Export ou lecture interrompu : '+(error?.message || String(error))+' Réessaie dans Chrome Android en gardant cette page active.');
   } finally {
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     stream?.getTracks().forEach(track => track.stop());
