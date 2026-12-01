@@ -25,6 +25,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Install Android SDK 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Validate Android project
         run: |
           test -f android/settings.gradle
@@ -50,7 +54,10 @@ jobs:
           echo 'APK files:' >> "$GITHUB_STEP_SUMMARY"
           find android/app/build/outputs -name '*.apk' -print 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: Verify generated APK
-        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK for testing
         uses: actions/upload-artifact@v4
         with:
