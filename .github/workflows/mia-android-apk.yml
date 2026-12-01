@@ -27,14 +27,14 @@ jobs:
           gradle-version: '8.9'
       - name: Install Android SDK 35
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
       - name: Validate Android project
         run: |
           test -f android/settings.gradle
           test -f android/app/src/main/AndroidManifest.xml
           test -f index.html
-      - name: Compile Mia Essai 6
+          test -f android/app/src/main/java/fr/tiktakboost/mia/MainActivity.java
+      - name: Compile Mia Universe
         working-directory: android
         run: |
           set -o pipefail
