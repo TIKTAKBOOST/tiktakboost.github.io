@@ -10,8 +10,10 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 public class MainActivity extends Activity {
  private WebView web;
+ private LearningMemory learningMemory;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
+  learningMemory = new LearningMemory(this);
   if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 101);
   web = new WebView(this);
