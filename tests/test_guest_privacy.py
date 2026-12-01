@@ -28,6 +28,23 @@ class GuestPrivacyTests(unittest.TestCase):
     def test_guest_does_not_replay_offline_queue(self):
         self.assertRegex(source, r"async function replayOfflineQuestions\(\)\s*\{\s*if \(guestMode\) return;")
 
+    def test_guest_does_not_append_history_after_response(self):
+        self.assertGreaterEqual(
+            source.count('if (!guestMode) history = [...history.slice(-98)'),
+            2,
+            "Les reponses en ligne et les reprises hors ligne doivent etre isolees.",
+        )
+
+    def test_guest_offline_response_does_not_queue_question(self):
+        self.assertRegex(
+            source,
+            r'function offlineAnswer\\(question\\)\\s*\\{\\s*if \\(guestMode\\) return',
+        )
+
+    def test_guest_never_erases_existing_storage(self):
+        self.assertNotIn('localStorage.removeItem(memoryKey)', source)
+        self.assertNotIn('localStorage.clear()', source)
+
     def test_legacy_storage_keys_are_preserved(self):
         self.assertIn('const memoryKey = "mia.conversation.v1";', source)
         self.assertIn('const offlineQueueKey = "mia.android.pending-questions.v1";', source)
