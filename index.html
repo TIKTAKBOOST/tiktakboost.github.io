@@ -828,7 +828,7 @@ let responseTimer, preview = null, spoken = "", streamQueue = [], voiceInterrupt
 let history = [];
 const memoryKey = "mia.conversation.v1";
 // Visiteur sans historique persistant. Anciennes donnees preservees pour migration future.
-const guestMode = true;
+const guestMode = !nativeVoice && !liveVoice;
 function saveHistory() {
     if (guestMode) return;
     try { localStorage.setItem(memoryKey, JSON.stringify(history)); }
