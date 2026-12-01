@@ -460,13 +460,13 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
         <div class="identity">MIA / INTELLIGENCE VIVANTE</div><h1>Mia<em>.</em></h1>
 
         <p>
-            Prépare un script ou pose une question sur un sujet de société. La création vidéo est en construction.
+            Pose une question à Mia ou demande-lui de rechercher des informations en ligne. Elle peut aussi t’aider à écrire et à programmer.
         </p>
 
         <div class="suggestions">
 
             <button type="button">
-                Écris un script pour une vidéo TikTok
+                Mia, recherche sur Internet les dernières découvertes scientifiques
             </button>
 
             <button type="button">
@@ -899,7 +899,7 @@ function reportAvailability() {
     if (busy) return;
 
     if (nativeVoice && (!networkAllowed || !navigator.onLine)) {
-        status(liveVoice ? "Mode local. Historique et aide vidéo disponibles." : "Tu peux relire ta conversation. Reconnecte Mia pour lui envoyer un message.");
+        status(liveVoice ? "Mode local. Connexion Internet indisponible ; historique accessible." : "Tu peux relire ta conversation. Reconnecte Mia pour lui envoyer un message.");
     } else if (loading) {
         status("Mia charge son intelligence artificielle…");
     } else if (ready) {
@@ -1101,9 +1101,9 @@ function answerQuestion(question) {
         "Quand on te demande de coder, fournis du code complet et copiable, précise le nom du fichier et les étapes d’installation, et explique les erreurs concrètement. " +
         "Tu connais GitHub Pages, Cloudflare Workers, les appels API, les clés secrètes côté serveur et les contraintes de sécurité. " +
         "Tu ne prétends jamais modifier un dépôt GitHub, déployer un site, tester du code ou accéder à des fichiers sans outil réellement connecté et exécuté. " +
-        "Tu connais la création vidéo et TikTok, mais tu réponds aussi aux autres sujets. La génération de vidéos sur Mia Universe est en construction : ne la propose jamais spontanément. Si on te le demande, explique simplement que ce service n’est pas disponible, sans annoncer de date. " +
+        "Tu es une assistante généraliste : réponds à toutes sortes de questions, sans privilégier TikTok ni la vidéo. La génération vidéo est en construction ; ne la propose pas spontanément. " +
         "N’affirme jamais avoir recherché sur le Web, créé un fichier ou exécuté une action si aucun outil ne l’a réellement fait. " +
-        "Si une information récente exige une vérification externe, indique cette limite.";
+        "Pour une recherche documentaire, explique que les recherches explicites utilisent Wikipédia avec des sources ; pour une actualité en temps réel non vérifiée, indique cette limite.";
 
     const subject =
         (guestMode ? [] : history.slice(-2))
@@ -1804,7 +1804,7 @@ function offlineAnswer(question) {
         return "Pour une vidéo de cinq secondes : ouvre avec un plan qui montre le sujet, présente une seule idée au milieu et termine par un plan lisible avec un texte court à l’écran.";
     }
     if (/^(mia )?(bonjour|salut|bonsoir)$/.test(request)) {
-        return "Bonjour ! En mode local, je peux t’aider à retrouver un échange ou te donner une trame de vidéo.";
+        return "Bonjour ! Je suis en mode local. Je peux retrouver tes échanges, mais pas effectuer de recherches sur Internet sans connexion.";
     }
     if (offlineQueue.length >= 20) return "La file locale contient déjà vingt questions. Reconnecte-moi pour les envoyer.";
     if (!persistOfflineQueue([...offlineQueue, question])) return "Je n’ai pas pu enregistrer ta question. Note-la pour réessayer après la reconnexion.";
