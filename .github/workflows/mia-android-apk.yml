@@ -1,4 +1,4 @@
-name: Mia Essai 6 Android APK
+name: Mia Universe Android — Nouvelle application
 on:
   push:
     branches: [main]
