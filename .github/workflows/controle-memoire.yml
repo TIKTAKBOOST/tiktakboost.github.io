@@ -1,0 +1,37 @@
+name: Audit memoire Mia
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspecter-memoire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detecter les risques connus de memoire
+        shell: python
+        run: |
+          from pathlib import Path
+          import re
+          s = Path("index.html").read_text(encoding="utf-8")
+          issues = []
+          checks = {
+              "Historique local present": 'mia.conversation.v1' in s,
+              "File hors ligne presente": 'mia.android.pending-questions.v1' in s,
+              "Fonction de remise a zero presente": 'byId("reset")' in s,
+          }
+          for label, ok in checks.items():
+              print(("OK" if ok else "MANQUANT") + ": " + label)
+              if not ok: issues.append(label)
+          if re.search(r"localStorage\.setItem\(memoryKey\s*,\s*JSON\.stringify\(history\)\)",s):
+              print("RISQUE CONNU: historique sauvegarde en clair dans localStorage")
+          if "async function replayOfflineQuestions()" in s:
+              print("RISQUE CONNU: synchronisation automatique des questions hors ligne a auditer")
+          if re.search(r"(?:api[_-]?key|secret|token)\s*[:=]\s*['\"][A-Za-z0-9_-]{30,}['\"]",s,re.I):
+              issues.append("Secret potentiel dans le HTML")
+          if issues:
+              raise SystemExit("Echec: " + ", ".join(issues))
+          print("Controle de regression termine; les risques signales restent a corriger.")
