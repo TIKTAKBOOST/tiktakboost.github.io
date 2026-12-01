@@ -147,7 +147,11 @@ public class MainActivity extends Activity {
       startLiveListening();
      }
      break;
-    case "stop": if (voice != null) voice.stop(); miaSpeaking = false; break;
+    case "stop":
+     if (voice != null) voice.stop();
+     miaSpeaking = false;
+     microphoneHandler.postDelayed(listenAgain, 1200);
+     break;
     case "say":
      JSONObject line = new JSONObject(data);
      miaSpeaking = true;
@@ -264,6 +268,7 @@ public class MainActivity extends Activity {
   foreground = false;
   releaseMicrophone();
   if (voice != null) voice.stop();
+  miaSpeaking = false;
   signal("background", "");
   super.onPause();
  }
