@@ -28,6 +28,8 @@ jobs:
                   path.write_text(script, encoding="utf-8")
                   subprocess.run(["node", "--check", str(path)], check=True)
           print(f"{len(scripts)} blocs de scripts inspectes")
+      - name: Tester les invariants de confidentialite visiteur
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Verifier les protections de base
         shell: python
         run: |
