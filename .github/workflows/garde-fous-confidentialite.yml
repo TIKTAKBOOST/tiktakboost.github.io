@@ -1,0 +1,32 @@
+name: Garde-fous confidentialite Mia
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  privacy-regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifier les protections de base
+        shell: python
+        run: |
+          from pathlib import Path
+          import re
+          site = Path("index.html").read_text(encoding="utf-8")
+          engine = Path("moteur.js").read_text(encoding="utf-8")
+          errors = []
+          if re.search(r'filter\(message\s*=>\s*message\.role\s*===\s*["\']system["\']', engine):
+              errors.append("Le navigateur peut fournir des instructions systeme")
+          if "guidance," not in engine:
+              errors.append("Consignes fixes du moteur absentes")
+          if "window.confirm(" not in site or "async function replayOfflineQuestions()" not in site:
+              errors.append("Consentement avant retransmission hors ligne absent")
+          if "mia.conversation.v1" not in site:
+              errors.append("Cle historique inattendue: verifier migration avant changement")
+          if errors:
+              raise SystemExit("\n".join(errors))
+          print("Protections de regression presentes (pas un audit complet).")
