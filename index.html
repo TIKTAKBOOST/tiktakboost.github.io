@@ -1330,7 +1330,12 @@ function speak(content) {
     const frenchVoice = nativeVoice ? null : chooseMiaFrenchVoice();
 
     if (!nativeVoice && !frenchVoice) {
-        status("Aucune voix française disponible sur cet appareil. Active une voix française dans les paramètres de synthèse vocale.");
+        // Ne pas laisser des segments en attente relancer une voix absente.
+        streamQueue = [];
+        miaSpeechRetry = 0;
+        byId("avatar").classList.remove("speaking");
+        resetLips();
+        status("Voix française indisponible : la réponse reste écrite. Installe ou active une voix française dans les paramètres vocaux.");
         scheduleListening();
         return;
     }
