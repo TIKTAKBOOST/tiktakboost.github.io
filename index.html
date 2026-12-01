@@ -1068,7 +1068,7 @@ function preloadModel() {
 }
 
 async function miaSourcedSearch(question) {
-    const subject=question.replace(/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia)\s*(?:sur|des informations sur|à propos de)?\s*/i,'').trim();
+    const subject=question.replace(/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia|recherche sur internet|cherche sur internet|recherche sur le web|cherche sur le web|fais une recherche internet)\s*(?:sur|des informations sur|à propos de)?\s*/i,'').trim();
     if(!subject) return 'Indique le sujet que tu souhaites rechercher.';
     const endpoint='https://fr.wikipedia.org/w/api.php?origin=*&action=query&generator=search&gsrsearch='+encodeURIComponent(subject)+'&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&exchars=450&format=json';
     const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);
@@ -1082,8 +1082,8 @@ async function miaSourcedSearch(question) {
 }
 
 function answerQuestion(question) {
-    if (!attachedText && /^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia)\b/i.test(question.trim())) {
-        return miaSourcedSearch(question).catch(()=> 'La recherche Wikipédia est momentanément indisponible. Réessaie plus tard.');
+    if (!attachedText && /^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia|recherche sur internet|cherche sur internet|recherche sur le web|cherche sur le web|fais une recherche internet)\b/i.test(question.trim())) {
+        return miaSourcedSearch(question).catch(()=> 'La connexion à la recherche en ligne est momentanément indisponible. Réessaie plus tard.');
     }
 
 
