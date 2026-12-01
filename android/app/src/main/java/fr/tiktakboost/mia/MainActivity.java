@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
  private volatile boolean miaSpeaking;
  private volatile String activeSpeechId;
  private int recognitionFailures;
+ private int silentRetries;
 
  private void releaseMicrophone() {
   microphoneHandler.removeCallbacks(listenAgain);
@@ -95,6 +96,7 @@ public class MainActivity extends Activity {
     public void onPartialResults(Bundle partial) { forward(partial, "partial-question"); }
     public void onResults(Bundle result) {
      recognitionFailures = 0;
+     silentRetries = 0;
      forward(result, "live-question");
      retryListening(source, 250);
     }
@@ -102,7 +104,8 @@ public class MainActivity extends Activity {
      if (recognizer != source) return;
      if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
       recognitionFailures = 0;
-      retryListening(source, 500);
+      silentRetries = Math.min(silentRetries + 1, 5);
+      retryListening(source, Math.min(30000, 2000 * (1 << silentRetries)));
      } else if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && ++recognitionFailures < 3) {
       retryListening(source, 1500);
      } else {
@@ -140,6 +143,7 @@ public class MainActivity extends Activity {
     case "live-mic":
      liveListening = !"off".equals(data);
      localRecognition = "local".equals(data);
+     silentRetries = 0;
      recognitionFailures = 0;
      releaseMicrophone();
      if (liveListening && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
