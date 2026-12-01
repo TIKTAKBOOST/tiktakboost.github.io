@@ -38,7 +38,7 @@ class GuestPrivacyTests(unittest.TestCase):
     def test_guest_offline_response_does_not_queue_question(self):
         self.assertRegex(
             source,
-            r'function offlineAnswer\\(question\\)\\s*\\{\\s*if \\(guestMode\\) return',
+            r'function offlineAnswer\(question\)\s*\{\s*if \(guestMode\) return',
         )
 
     def test_guest_never_erases_existing_storage(self):
