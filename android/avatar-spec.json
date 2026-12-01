@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "avatars": [
+    {
+      "id": "mia",
+      "name": "Mia",
+      "voiceLocale": "fr-FR",
+      "voicePreference": "female",
+      "scene": "forest-wooden-house",
+      "intro": "exit-house",
+      "appearance": "Realistic blonde adult woman, white flowing dress"
+    },
+    {
+      "id": "emilio",
+      "name": "Emilio",
+      "voiceLocale": "fr-FR",
+      "voicePreference": "male",
+      "scene": "blacksmith-workshop",
+      "intro": "exit-workshop",
+      "appearance": "Realistic adult man, brown hair, light skin, blacksmith clothing"
+    }
+  ],
+  "runtime": {
+    "fixedCameraAfterIntro": true,
+    "fixedBackgroundAfterIntro": true,
+    "states": [
+      "intro",
+      "idle",
+      "listening",
+      "thinking",
+      "speaking",
+      "interrupted"
+    ],
+    "lipSync": "speech audio or timed visemes",
+    "interrupt": "stop speech and lip animation",
+    "persistAvatarPerAccount": true
+  },
+  "status": "specification-only; assets, renderer, authentication and device tests pending"
+}
