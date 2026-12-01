@@ -1,4 +1,4 @@
-name: Build Mia 2.2.25 Android APK
+name: Build Mia 2.2.27 Android APK
 on:
   push:
     branches: [mia-2-2-25-fix]
@@ -27,8 +27,18 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
+      - name: Verify APK package, version, bundled assets and signature
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          TOOLS="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          "$TOOLS/aapt" dump badging "$APK" | grep -F "package: name='fr.miauniverse.mia226' versionCode='227' versionName='2.2.27'"
+          "$TOOLS/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/mia-signature.txt"
+          for asset in index.html portrait.webp moteur.js ambiance.css; do
+            unzip -p "$APK" "assets/$asset" > "$RUNNER_TEMP/mia-asset"
+            cmp "$asset" "$RUNNER_TEMP/mia-asset"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: Mia-2.2.25-APK
+          name: Mia-2.2.27-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
