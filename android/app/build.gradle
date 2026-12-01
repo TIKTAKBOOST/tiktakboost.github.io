@@ -4,12 +4,12 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.miauniverse.mia204'
+        applicationId 'com.miauniverse.mia227test'
         minSdk 26
         targetSdk 35
-        versionCode 204
-        versionName '2.0.4'
-        resValue 'string', 'mia_app_label', 'Mia Universe 2.0.4'
+        versionCode 227
+        versionName '2.2.27'
+        resValue 'string', 'mia_app_label', 'Mia 2.2.27 Test'
     }
 
 }
