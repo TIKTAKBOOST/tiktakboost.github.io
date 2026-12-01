@@ -834,12 +834,17 @@ function saveHistory() {
     try { localStorage.setItem(memoryKey, JSON.stringify(history)); }
     catch { status("La mémoire locale du téléphone est indisponible."); }
 }
-try {
-    if (guestMode) throw new Error("Pas de restauration en mode visiteur");
-    const saved = JSON.parse(localStorage.getItem(memoryKey) || "[]");
-    history = saved.filter(m => ["assistant","user"].includes(m.role) && typeof m.content === "string").slice(-100);
-    history.forEach(m => addMessage(m.role, m.content));
-} catch {}
+if (!guestMode) {
+    try {
+        const saved = JSON.parse(localStorage.getItem(memoryKey) || "[]");
+        if (Array.isArray(saved)) {
+            history = saved.filter(m => m && ["assistant","user"].includes(m.role) && typeof m.content === "string").slice(-100);
+            history.forEach(m => addMessage(m.role, m.content));
+        }
+    } catch {
+        // Historique local illisible : conserver les données existantes sans les effacer.
+    }
+}
 
 let recognition = null;
 let listening = false;
