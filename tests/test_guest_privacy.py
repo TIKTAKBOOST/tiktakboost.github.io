@@ -1,0 +1,37 @@
+"""Tests statiques de non-régression pour le mode visiteur web.
+Ces contrôles ne remplacent pas des tests navigateur et serveur.
+"""
+from pathlib import Path
+import re
+import unittest
+
+SITE = Path(__file__).resolve().parents[1] / "index.html"
+source = SITE.read_text(encoding="utf-8")
+
+
+class GuestPrivacyTests(unittest.TestCase):
+    def test_guest_scope_excludes_android(self):
+        self.assertIn("const guestMode = !nativeVoice && !liveVoice;", source)
+
+    def test_guest_does_not_save_history(self):
+        self.assertRegex(source, r"function saveHistory\(\)\s*\{\s*if \(guestMode\) return;")
+
+    def test_guest_does_not_restore_history(self):
+        self.assertIn('if (guestMode) throw new Error("Pas de restauration en mode visiteur");', source)
+
+    def test_guest_does_not_send_history_to_engine(self):
+        self.assertIn("...(guestMode ? [] : history.slice(-4))", source)
+
+    def test_guest_does_not_persist_offline_queue(self):
+        self.assertRegex(source, r"function persistOfflineQueue\(next\)\s*\{\s*if \(guestMode\) return false;")
+
+    def test_guest_does_not_replay_offline_queue(self):
+        self.assertRegex(source, r"async function replayOfflineQuestions\(\)\s*\{\s*if \(guestMode\) return;")
+
+    def test_legacy_storage_keys_are_preserved(self):
+        self.assertIn('const memoryKey = "mia.conversation.v1";', source)
+        self.assertIn('const offlineQueueKey = "mia.android.pending-questions.v1";', source)
+
+
+if __name__ == "__main__":
+    unittest.main()
