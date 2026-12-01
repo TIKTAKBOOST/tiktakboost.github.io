@@ -1551,7 +1551,8 @@ function startListening() {
         busy ||
         recognition || currentUtterance || streamQueue.length ||
         performance.now() - lastSpokenAt < 1200 ||
-        !SpeechRecognition
+        !SpeechRecognition ||
+        (!nativeVoice && Boolean(globalThis.speechSynthesis?.speaking))
     ) return;
 
     const rec = new SpeechRecognition();
