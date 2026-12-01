@@ -1,4 +1,4 @@
-name: Mia Universe Android — Nouvelle application
+name: Mia 2.0 3 Android
 on:
   push:
     branches: [main]
@@ -74,12 +74,18 @@ jobs:
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:)"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Validate bundled entry and rename APK
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$APK" assets/index.html | grep -q '<title>Mia Universe</title>'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.miauniverse.mia203'"
+          cp "$APK" Mia-2.0-3.apk
       - name: Upload APK for testing
         id: upload_apk
         uses: actions/upload-artifact@v4
         with:
-          name: mia-universe-android-1.0.6-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Mia-2.0-3
+          path: Mia-2.0-3.apk
           if-no-files-found: error
       - name: Publish APK artifact location
         if: success()
@@ -88,6 +94,6 @@ jobs:
         run: |
           echo '### APK Android Mia Universe' >> "$GITHUB_STEP_SUMMARY"
           echo "[Télécharger l'APK de test]($APK_URL)" >> "$GITHUB_STEP_SUMMARY"
-          echo 'GitHub fournit une archive ZIP contenant app-debug.apk : extraire le ZIP puis installer le fichier APK.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'GitHub fournit une archive ZIP contenant Mia-2.0-3.apk : extraire le ZIP puis installer le fichier APK.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Version debug de test : une application déjà installée avec le même identifiant mais une signature différente doit être désinstallée avant installation.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Ce fichier est une version debug de test, pas une version Play Store.' >> "$GITHUB_STEP_SUMMARY"
