@@ -27,6 +27,19 @@ jobs:
               errors.append("Consentement avant retransmission hors ligne absent")
           if "mia.conversation.v1" not in site:
               errors.append("Cle historique inattendue: verifier migration avant changement")
+          # Controle statique du prototype visiteur : aucun stockage ou restauration active.
+          required = [
+              'const guestMode = true;',
+              'if (guestMode) return;',
+              'if (liveVoice && !guestMode)',
+              'if (guestMode) return false;',
+              '...(guestMode ? [] : history.slice(-4))',
+          ]
+          for marker in required:
+              if marker not in site:
+                  errors.append("Mode visiteur non protege : " + marker)
+          if 'if (!guestMode) history = ' not in site:
+              errors.append("Historique conserve en mode visiteur")
           if errors:
               raise SystemExit("\n".join(errors))
           print("Protections de regression presentes (pas un audit complet).")
