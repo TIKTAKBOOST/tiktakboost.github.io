@@ -73,11 +73,12 @@ jobs:
           ls -lh android/app/build/outputs/apk/debug/app-debug.apk
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:)"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK for testing
         id: upload_apk
         uses: actions/upload-artifact@v4
         with:
-          name: mia-universe-debug-apk
+          name: mia-universe-android-1.0.6-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish APK artifact location
@@ -87,4 +88,6 @@ jobs:
         run: |
           echo '### APK Android Mia Universe' >> "$GITHUB_STEP_SUMMARY"
           echo "[Télécharger l'APK de test]($APK_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo 'GitHub fournit une archive ZIP contenant app-debug.apk : extraire le ZIP puis installer le fichier APK.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Version debug de test : une application déjà installée avec le même identifiant mais une signature différente doit être désinstallée avant installation.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Ce fichier est une version debug de test, pas une version Play Store.' >> "$GITHUB_STEP_SUMMARY"
