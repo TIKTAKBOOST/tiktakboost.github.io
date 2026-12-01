@@ -29,7 +29,7 @@ import java.io.OutputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
- private static final String SITE_HOST = "miauniverse.github.io";
+ private static final String SITE_HOST = "mia.local.invalid";
  private static final String SITE_URL = "https://" + SITE_HOST;
  private WebView web;
  private TextToSpeech voice;
@@ -237,7 +237,8 @@ public class MainActivity extends Activity {
      return new WebResourceResponse(
          mimeType, path.endsWith(".webp") ? null : "UTF-8", getAssets().open(path.substring(1)));
     } catch (IOException ignored) {
-     return null;
+     String fallback = "<html lang=\"fr\"><meta charset=\"utf-8\"><body>Ressource locale Mia indisponible.</body></html>";
+     return new WebResourceResponse("text/html", "UTF-8", new java.io.ByteArrayInputStream(fallback.getBytes(StandardCharsets.UTF_8)));
     }
    }
   });
