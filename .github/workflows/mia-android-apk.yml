@@ -34,7 +34,7 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace --console=plain assemblePreview 2>&1 | tee "$GITHUB_WORKSPACE/mia-android-build.log"
+          gradle --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee "$GITHUB_WORKSPACE/mia-android-build.log"
       - name: Preserve build failure log
         if: failure()
         uses: actions/upload-artifact@v4
@@ -50,10 +50,10 @@ jobs:
           echo 'APK files:' >> "$GITHUB_STEP_SUMMARY"
           find android/app/build/outputs -name '*.apk' -print 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: Verify generated APK
-        run: test -s android/app/build/outputs/apk/preview/app-preview.apk
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK for testing
         uses: actions/upload-artifact@v4
         with:
-          name: mia-essai-6-apk
-          path: android/app/build/outputs/apk/preview/*.apk
+          name: mia-universe-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
