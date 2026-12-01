@@ -32,7 +32,17 @@ jobs:
           test -f index.html
       - name: Compile Mia Essai 6
         working-directory: android
-        run: gradle --no-daemon --stacktrace --console=plain assemblePreview
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace --console=plain assemblePreview 2>&1 | tee "$GITHUB_WORKSPACE/mia-android-build.log"
+      - name: Preserve build failure log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mia-android-build-error-log
+          path: mia-android-build.log
+          if-no-files-found: warn
+          retention-days: 30
       - name: Report build outputs
         if: always()
         run: |
