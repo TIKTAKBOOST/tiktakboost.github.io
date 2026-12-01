@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
  private boolean liveListening;
  private boolean localRecognition;
  private volatile boolean miaSpeaking;
+ private volatile String activeSpeechId;
  private int recognitionFailures;
 
  private void releaseMicrophone() {
@@ -148,6 +149,7 @@ public class MainActivity extends Activity {
      }
      break;
     case "stop":
+     activeSpeechId = null;
      if (voice != null) voice.stop();
      miaSpeaking = false;
      microphoneHandler.postDelayed(listenAgain, 1200);
@@ -155,10 +157,11 @@ public class MainActivity extends Activity {
     case "say":
      JSONObject line = new JSONObject(data);
      miaSpeaking = true;
+     activeSpeechId = line.getString("id");
      // Pause Android speech recognition while Mia speaks to prevent acoustic echo.
      releaseMicrophone();
      if (voice == null || !frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
-         line.getString("id")) == TextToSpeech.ERROR) { miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 1200); return "Voix française Android indisponible."; }
+         line.getString("id")) == TextToSpeech.ERROR) { activeSpeechId = null; miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 1200); return "Voix française Android indisponible."; }
      break;
     case "open":
      startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -206,8 +209,8 @@ public class MainActivity extends Activity {
    frenchReady = voice.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE;
    voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
     public void onStart(String id) { signal("start", id); }
-    public void onDone(String id) { miaSpeaking = false; signal("end", id); microphoneHandler.postDelayed(listenAgain, 1200); }
-    public void onError(String id) { miaSpeaking = false; signal("error", id); microphoneHandler.postDelayed(listenAgain, 1200); }
+    public void onDone(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("end", id); microphoneHandler.postDelayed(listenAgain, 1200); }
+    public void onError(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("error", id); microphoneHandler.postDelayed(listenAgain, 1200); }
    });
   });
   web = new WebView(this);
@@ -268,6 +271,7 @@ public class MainActivity extends Activity {
  @Override protected void onPause() {
   foreground = false;
   releaseMicrophone();
+  activeSpeechId = null;
   if (voice != null) voice.stop();
   miaSpeaking = false;
   signal("background", "");
