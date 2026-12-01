@@ -4,12 +4,12 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'io.github.miauniverse.assistant'
+        applicationId 'com.miauniverse.mia203'
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName '1.0.6'
-        resValue 'string', 'mia_app_label', 'Mia Universe'
+        versionCode 203
+        versionName '2.0.3'
+        resValue 'string', 'mia_app_label', 'Mia 2.0 3'
     }
 
 }
@@ -20,6 +20,7 @@ def bundledSite = tasks.register('bundleMiaSite', Sync) {
     include '*.html', '*.css', '*.js', '*.webp'
     exclude 'test-*.html', 'laboratoire-*.html'
     into bundledSiteDir
+    doLast { assert new File(destinationDir, 'index.html').isFile() : 'Missing bundled Mia index.html' }
 }
 
 android.sourceSets.main.assets.srcDir(bundledSiteDir)
