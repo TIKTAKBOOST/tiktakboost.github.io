@@ -1,3 +1,27 @@
 plugins { id 'com.android.application' }
-android { namespace 'fr.tiktakboost.mia'; compileSdk 35
- defaultConfig { applicationId 'fr.miauniverse.mia226'; minSdk 26; targetSdk 35; versionCode 226; versionName '2.2.26' } }
+android {
+    namespace 'fr.tiktakboost.mia'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'fr.miauniverse.mia226'
+        minSdk 26
+        targetSdk 35
+        versionCode 227
+        versionName '2.2.27'
+        resValue 'string', 'mia_app_label', 'Mia Universe 2.2.27'
+    }
+
+}
+
+def bundledSiteDir = layout.buildDirectory.dir('generated/mia-site')
+def bundledSite = tasks.register('bundleMiaSite', Sync) {
+    from rootProject.layout.projectDirectory.dir('..')
+    include '*.html', '*.css', '*.js', '*.webp'
+    exclude 'test-*.html', 'laboratoire-*.html'
+    into bundledSiteDir
+    doLast { assert new File(destinationDir, 'index.html').isFile() : 'Missing bundled Mia index.html' }
+}
+
+android.sourceSets.main.assets.setSrcDirs([bundledSiteDir])
+tasks.named('preBuild') { dependsOn bundledSite }
