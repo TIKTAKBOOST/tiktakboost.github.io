@@ -11,9 +11,11 @@ import android.os.Build;
 public class MainActivity extends Activity {
  private WebView web;
  private LearningMemory learningMemory;
+ private InternetResearch internetResearch;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
   learningMemory = new LearningMemory(this);
+  internetResearch = new InternetResearch();
   if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 101);
   web = new WebView(this);
@@ -35,5 +37,5 @@ public class MainActivity extends Activity {
   web.loadUrl("https://tiktakboost.github.io/mia/");
  }
  @Override public void onBackPressed() { if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }
- @Override protected void onDestroy(){ web.destroy(); super.onDestroy(); }
+ @Override protected void onDestroy(){ internetResearch.shutdown(); web.destroy(); super.onDestroy(); }
 }
