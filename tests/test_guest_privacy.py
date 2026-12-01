@@ -41,6 +41,14 @@ class GuestPrivacyTests(unittest.TestCase):
             r'function offlineAnswer\(question\)\s*\{\s*if \(guestMode\) return',
         )
 
+    def test_saved_history_is_validated_as_array(self):
+        self.assertIn("if (Array.isArray(saved)) {", source)
+        self.assertIn("saved.filter(m => m &&", source)
+
+    def test_guest_does_not_read_local_history(self):
+        self.assertRegex(source, r"if \\(!guestMode\\) \\{\\s*try \\{\\s*const saved")
+        self.assertNotIn('if (guestMode) throw new Error(', source)
+
     def test_guest_never_erases_existing_storage(self):
         self.assertNotIn('localStorage.removeItem(memoryKey)', source)
         self.assertNotIn('localStorage.clear()', source)
