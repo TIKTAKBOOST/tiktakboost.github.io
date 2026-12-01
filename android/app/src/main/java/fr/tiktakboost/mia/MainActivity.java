@@ -158,6 +158,7 @@ public class MainActivity extends Activity {
      JSONObject line = new JSONObject(data);
      miaSpeaking = true;
      activeSpeechId = line.getString("id");
+     microphoneHandler.removeCallbacks(listenAgain);
      // Pause Android speech recognition while Mia speaks to prevent acoustic echo.
      releaseMicrophone();
      if (voice == null || !frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
@@ -208,7 +209,7 @@ public class MainActivity extends Activity {
    if (code != TextToSpeech.SUCCESS || voice == null) return;
    frenchReady = voice.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE;
    voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-    public void onStart(String id) { signal("start", id); }
+    public void onStart(String id) { if (id.equals(activeSpeechId)) signal("start", id); }
     public void onDone(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("end", id); microphoneHandler.postDelayed(listenAgain, 1200); }
     public void onError(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("error", id); microphoneHandler.postDelayed(listenAgain, 1200); }
    });
