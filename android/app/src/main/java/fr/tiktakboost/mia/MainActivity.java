@@ -29,7 +29,7 @@ import java.io.OutputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
- private static final String SITE_HOST = "mia.local.invalid";
+ private static final String SITE_HOST = "miauniverse.github.io";
  private static final String SITE_URL = "https://" + SITE_HOST;
  private WebView web;
  private TextToSpeech voice;
@@ -258,7 +258,7 @@ public class MainActivity extends Activity {
    }
   });
   setContentView(web);
-  web.loadUrl(SITE_URL + "/");
+  web.loadUrl(SITE_URL + "/index.html");
  }
  @Override protected void onResume() {
   super.onResume();
