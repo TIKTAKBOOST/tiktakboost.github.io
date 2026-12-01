@@ -20,6 +20,8 @@ jobs:
           import re, subprocess, tempfile
           html = Path("index.html").read_text(encoding="utf-8")
           scripts = re.findall(r'<script\b[^>]*>(.*?)</script\s*>', html, flags=re.I | re.S)
+          if not any(script.strip() for script in scripts):
+              raise SystemExit("Aucun script JavaScript integre detecte : verifier le HTML ou la regex")
           with tempfile.TemporaryDirectory() as directory:
               for i, script in enumerate(scripts):
                   if not script.strip():
