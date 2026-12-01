@@ -1071,7 +1071,7 @@ function miaSearchIntent(question) {
     const q=question.trim();
     if (/^(?:mia[, ]*)?(?:cherche|retrouve)\s+dans\s+(?:mon|notre|l['’])\s*historique/i.test(q)) return false;
     return /^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche|effectue une recherche|renseigne-toi|vérifie)\b/i.test(q) ||
-        /(?:sur (?:internet|le web|wikipédia)|en ligne|actualités|dernières nouvelles|aujourd'hui|aujourd’hui|en temps réel|actuellement|cette semaine)/i.test(q);
+        /(?:sur (?:internet|le web|wikipédia)|en ligne|actualités|dernières nouvelles|aujourd'hui|aujourd’hui|en temps réel|actuellement|cette semaine|météo|prévisions|température actuelle|demain)/i.test(q);
 }
 function miaSearchSubject(question) {
     return question.trim().replace(/^(?:mia[, ]*)?(?:(?:peux-tu|pourrais-tu|tu peux)\s+)?(?:fais une recherche|effectue une recherche|recherche|cherche|trouve|renseigne-toi|vérifie)\s*/i,'').replace(/^(?:sur (?:internet|le web|wikipédia)|en ligne)\s*/i,'').replace(/^(?:sur|des informations sur|à propos de)\s+/i,'').trim();
@@ -1080,7 +1080,7 @@ async function miaWebSearch(question) {
     const subject=miaSearchSubject(question);
     if (!subject) return 'Indique le sujet que tu souhaites rechercher.';
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),14000);
+    const timer=setTimeout(()=>controller.abort(),45000);
     try {
         const response=await fetch('https://calm-limit-6000.lespotagersduventouxinfluencen.workers.dev/search',{
             method:'POST',headers:{'Content-Type':'application/json'},
