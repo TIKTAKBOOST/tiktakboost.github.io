@@ -17,7 +17,7 @@ class GuestPrivacyTests(unittest.TestCase):
         self.assertRegex(source, r"function saveHistory\(\)\s*\{\s*if \(guestMode\) return;")
 
     def test_guest_does_not_restore_history(self):
-        self.assertIn('if (guestMode) throw new Error("Pas de restauration en mode visiteur");', source)
+        self.assertRegex(source, r"if \(!guestMode\) \{\s*try \{\s*const saved = JSON.parse\(localStorage.getItem\(memoryKey\)")
 
     def test_guest_does_not_send_history_to_engine(self):
         self.assertIn("...(guestMode ? [] : history.slice(-4))", source)
