@@ -1068,7 +1068,7 @@ function preloadModel() {
 }
 
 async function miaWebSearch(question) {
-    const subject=question.replace(/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia|recherche sur internet|cherche sur internet|recherche sur le web|cherche sur le web|fais une recherche internet)\\s*(?:sur|des informations sur|à propos de)?\\s*/i,'').trim();
+    const subject=question.replace(/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia|recherche sur internet|cherche sur internet|recherche sur le web|cherche sur le web|fais une recherche internet)\s*(?:sur|des informations sur|à propos de)?\s*/i,'').trim();
     if (!subject) return 'Indique le sujet que tu souhaites rechercher.';
     const response=await fetch('https://calm-limit-6000.lespotagersduventouxinfluencen.workers.dev/search',{
         method:'POST',headers:{'Content-Type':'application/json'},
@@ -1077,7 +1077,7 @@ async function miaWebSearch(question) {
     if (!response.ok) throw new Error('Recherche Web non configurée');
     const data=await response.json();
     if (!Array.isArray(data.results)||!data.results.length) throw new Error('Aucun résultat');
-    return 'Résultats de recherche Web pour '+subject+' (extraits de sources, à vérifier) :\\n'+data.results.slice(0,5).map(x=>String(x.title||'Sans titre')+' : '+String(x.description||'').slice(0,500)+'\\nSource : '+String(x.url||'')).join('\\n\\n');
+    return 'Résultats de recherche Web pour '+subject+' (extraits de sources, à vérifier) :\n'+data.results.slice(0,5).map(x=>String(x.title||'Sans titre')+' : '+String(x.description||'').slice(0,500)+'\nSource : '+String(x.url||'')).join('\n\n');
 }
 async function miaSourcedSearch(question) {
     const subject=question.replace(/^(?:mia[, ]*)?(?:recherche|cherche|trouve|fais une recherche sur|cherche sur wikipédia|recherche sur wikipédia|recherche sur internet|cherche sur internet|recherche sur le web|cherche sur le web|fais une recherche internet)\s*(?:sur|des informations sur|à propos de)?\s*/i,'').trim();
