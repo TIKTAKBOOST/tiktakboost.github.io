@@ -1,0 +1,39 @@
+name: Verification securite JavaScript Mia
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifier la syntaxe du moteur JavaScript
+        run: node --check moteur.js
+      - name: Controle statique des fichiers publics
+        shell: python
+        run: |
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          js = Path("moteur.js").read_text(encoding="utf-8")
+          errors = []
+          for name, content in [("index.html", html), ("moteur.js", js)]:
+              for label, pattern in [
+                  ("eval", r"\beval\s*\("),
+                  ("document.write", r"\bdocument\.write\s*\("),
+                  ("innerHTML", r"\.innerHTML\s*="),
+                  ("HTTP non chiffre", r"""(?:src|href|fetch\s*\()\s*=*\s*['\"]http://"""),
+              ]:
+                  if re.search(pattern, content):
+                      errors.append(f"{name}: verifier {label}")
+          if 'https://calm-limit-6000.lespotagersduventouxinfluencen.workers.dev/chat' not in js:
+              errors.append("moteur.js: endpoint Cloudflare inattendu")
+          for e in errors:
+              print("ERREUR:", e)
+          if errors:
+              raise SystemExit(1)
+          print("Controles statiques de base reussis. Cela ne constitue pas un audit complet.")
