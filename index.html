@@ -1333,6 +1333,7 @@ function speak(content) {
         // Ne pas laisser des segments en attente relancer une voix absente.
         streamQueue = [];
         miaSpeechRetry = 0;
+        miaLiveCaption("");
         byId("avatar").classList.remove("speaking");
         resetLips();
         status("Voix française indisponible : la réponse reste écrite. Installe ou active une voix française dans les paramètres vocaux.");
