@@ -827,11 +827,15 @@ let pending = null;
 let responseTimer, preview = null, spoken = "", streamQueue = [], voiceInterrupted = false;
 let history = [];
 const memoryKey = "mia.conversation.v1";
+// Visiteur sans historique persistant. Anciennes donnees preservees pour migration future.
+const guestMode = true;
 function saveHistory() {
+    if (guestMode) return;
     try { localStorage.setItem(memoryKey, JSON.stringify(history)); }
     catch { status("La mémoire locale du téléphone est indisponible."); }
 }
 try {
+    if (guestMode) throw new Error("Pas de restauration en mode visiteur");
     const saved = JSON.parse(localStorage.getItem(memoryKey) || "[]");
     history = saved.filter(m => ["assistant","user"].includes(m.role) && typeof m.content === "string").slice(-100);
     history.forEach(m => addMessage(m.role, m.content));
@@ -1097,7 +1101,7 @@ function answerQuestion(question) {
         "Si une information récente exige une vérification externe, indique cette limite.";
 
     const subject =
-        history.slice(-2)
+        (guestMode ? [] : history.slice(-2))
             .map(turn => turn.content)
             .join(" ") + " " + question;
 
@@ -1134,7 +1138,7 @@ function answerQuestion(question) {
                     content: instructions
                 },
 
-                ...history.slice(-4),
+                ...(guestMode ? [] : history.slice(-4)),
 
                 user
             ]
@@ -1717,13 +1721,14 @@ function startListening() {
 const offlineQueueKey = "mia.android.pending-questions.v1";
 let offlineQueue = [];
 let replayingOfflineQuestions = false;
-if (liveVoice) {
+if (liveVoice && !guestMode) {
     try {
         const saved = JSON.parse(localStorage.getItem(offlineQueueKey) || "[]");
         if (Array.isArray(saved)) offlineQueue = saved.filter(q => typeof q === "string").slice(0, 20);
     } catch {}
 }
 function persistOfflineQueue(next) {
+    if (guestMode) return false;
     try {
         localStorage.setItem(offlineQueueKey, JSON.stringify(next));
         offlineQueue = next;
@@ -1731,6 +1736,7 @@ function persistOfflineQueue(next) {
     } catch { return false; }
 }
 async function replayOfflineQuestions() {
+    if (guestMode) return;
     if (!liveVoice || busy || replayingOfflineQuestions || !offlineQueue.length
         || !networkAllowed || !navigator.onLine || document.hidden) return;
     // Ne jamais transmettre automatiquement des questions conservees hors ligne.
@@ -1748,7 +1754,7 @@ async function replayOfflineQuestions() {
             status("Mia reprend les questions enregistrées hors ligne…");
             const answer = await answerQuestion(question);
             if (!networkAllowed || !navigator.onLine) break;
-            history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:answer}];
+            if (!guestMode) history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:answer}];
             saveHistory();
             addMessage("user", question);
             addMessage("assistant", answer);
@@ -1769,6 +1775,7 @@ async function replayOfflineQuestions() {
 }
 
 function offlineAnswer(question) {
+    if (guestMode) return "En mode visiteur, Mia ne conserve pas les questions hors ligne. Reconnecte-toi pour obtenir une réponse.";
     const request = normalizeCommand(question);
     const lookup = request.match(/^(?:mia )?(?:retrouve|cherche dans (?:mon|l) historique|historique)\s+(.+)$/);
     if (lookup) {
@@ -1850,7 +1857,7 @@ byId("composer").onsubmit = async event => {
         const prompt = documentText ? question + "\n\nTexte à transformer :\n" + documentText : question;
         if (documentText && prompt.length > 3000) throw Error("Raccourcis la consigne ou le texte joint.");
         const answer = await answerQuestion(prompt);
-        history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:answer}];
+        if (!guestMode) history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:answer}];
         saveHistory();
         if (documentText) { attachedText = ""; byId("attachment-info").textContent = ""; }
         lastReply = answer;
