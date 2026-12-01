@@ -1733,6 +1733,12 @@ function persistOfflineQueue(next) {
 async function replayOfflineQuestions() {
     if (!liveVoice || busy || replayingOfflineQuestions || !offlineQueue.length
         || !networkAllowed || !navigator.onLine || document.hidden) return;
+    // Ne jamais transmettre automatiquement des questions conservees hors ligne.
+    // Une autorisation explicite est exigee avant chaque reprise de la file.
+    if (!window.confirm("Mia a des questions enregistrées hors ligne. Autorises-tu leur envoi à Cloudflare pour obtenir une réponse ?")) {
+        status("Questions hors ligne conservées sur cet appareil, sans transmission.");
+        return;
+    }
     replayingOfflineQuestions = true;
     busy = true;
     refresh();
