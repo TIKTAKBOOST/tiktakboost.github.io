@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
  }
 
  private void startLiveListening() {
-  if (!foreground || !liveListening || recognizer != null || web == null || !home(web.getUrl())
+  if (!foreground || !liveListening || miaSpeaking || recognizer != null || web == null || !home(web.getUrl())
       || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
 
   try {
@@ -151,9 +151,10 @@ public class MainActivity extends Activity {
     case "say":
      JSONObject line = new JSONObject(data);
      miaSpeaking = true;
-     // Keep speech recognition active for user barge-in while Mia is speaking.
+     // Pause Android speech recognition while Mia speaks to prevent acoustic echo.
+     releaseMicrophone();
      if (voice == null || !frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
-         line.getString("id")) == TextToSpeech.ERROR) { miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 350); return "Voix française Android indisponible."; }
+         line.getString("id")) == TextToSpeech.ERROR) { miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 1200); return "Voix française Android indisponible."; }
      break;
     case "open":
      startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -201,8 +202,8 @@ public class MainActivity extends Activity {
    frenchReady = voice.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE;
    voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
     public void onStart(String id) { signal("start", id); }
-    public void onDone(String id) { miaSpeaking = false; signal("end", id); microphoneHandler.postDelayed(listenAgain, 350); }
-    public void onError(String id) { miaSpeaking = false; signal("error", id); microphoneHandler.postDelayed(listenAgain, 350); }
+    public void onDone(String id) { miaSpeaking = false; signal("end", id); microphoneHandler.postDelayed(listenAgain, 1200); }
+    public void onError(String id) { miaSpeaking = false; signal("error", id); microphoneHandler.postDelayed(listenAgain, 1200); }
    });
   });
   web = new WebView(this);
