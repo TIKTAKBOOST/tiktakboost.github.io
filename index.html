@@ -919,7 +919,7 @@ function createEngine() {
 
     if (engine) return;
 
-    engine = new Worker("./moteur.js?v=mia10", {type:"module"});
+    engine = new Worker("./moteur.js?v=mia20261201-recherche2", {type:"module"});
 
     engine.onmessage = ({ data }) => {
         if (data.type === "status") { status(data.message); return; }
