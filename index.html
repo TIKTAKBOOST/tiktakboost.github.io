@@ -1473,7 +1473,9 @@ function scheduleListening() {
 
     clearTimeout(listenTimer);
 
-    if (session && !busy && !currentUtterance && !speechSynthesis.speaking && !streamQueue.length) {
+    // Le pont vocal Android peut fonctionner sans l'API Web Speech du navigateur.
+    const browserSpeechActive = !nativeVoice && Boolean(globalThis.speechSynthesis?.speaking);
+    if (session && !busy && !currentUtterance && !browserSpeechActive && !streamQueue.length) {
 
         listenTimer = setTimeout(
             startListening,
