@@ -32,7 +32,13 @@ jobs:
           test -f index.html
       - name: Compile Mia Essai 6
         working-directory: android
-        run: gradle --no-daemon assemblePreview
+        run: gradle --no-daemon --stacktrace --console=plain assemblePreview
+      - name: Report build outputs
+        if: always()
+        run: |
+          echo '### Mia Android build diagnostic' >> "$GITHUB_STEP_SUMMARY"
+          echo 'APK files:' >> "$GITHUB_STEP_SUMMARY"
+          find android/app/build/outputs -name '*.apk' -print 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: Verify generated APK
         run: test -s android/app/build/outputs/apk/preview/app-preview.apk
       - name: Upload APK for testing
