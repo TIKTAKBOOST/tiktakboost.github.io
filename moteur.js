@@ -11,14 +11,10 @@ self.onmessage=async ({data})=>{
  notify("thinking");
  const messages=(data.messages||[]).filter(m=>["user","assistant"].includes(m.role)).slice(-6).map(m=>({role:m.role,content:String(m.content).slice(0,3000)}));
  const guidance = "Tu es Mia, assistante conversationnelle de Mia Universe. Réponds exclusivement en français naturel, avec une personnalité calme, attentive, cohérente, précise et concise. Tutoie la personne, sans répéter les salutations. Tu aides à écrire des scénarios, storyboards et prompts pour créer des vidéos. Ne prétends pas avoir généré un fichier vidéo si aucun outil ne l'a fait. N'invente pas de faits récents ni de sources. Si une demande nécessite un outil externe, explique-le clairement.";
- const instructions = (data.messages || [])
-   .filter(message => message.role === "system")
-   .map(message => String(message.content).slice(0, 8000))
-   .join("\n");
  const last = messages.at(-1);
  if (last?.role !== "user") throw Error("Question manquante.");
  last.content = [
-   instructions || guidance,
+   guidance,
    "Pour une demande de code, adapte les étapes au niveau de la personne. Donne le chemin du fichier, un exemple copiable et un test simple. Une hypothèse doit être signalée. Ne prétends pas avoir exécuté le test.",
    "Message de la personne : " + last.content
  ].join("\n\n");
@@ -30,9 +26,7 @@ self.onmessage=async ({data})=>{
  });
  let response = await send(messages);
  if ([502, 503, 504].includes(response.status)) {
-   const question = data.messages.filter(turn => turn.role === "user").at(-1).content;
-   const retry = [...messages.slice(0, -1), {role:"user", content:String(question).slice(0,3000)}];
-   response = await send(retry);
+   response = await send(messages);
  }
  if(!response.ok)throw Error("Service Cloudflare indisponible (HTTP "+response.status+").");
  const result=await response.json();
