@@ -1,0 +1,70 @@
+name: Audit complet du site Mia
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntaxe du moteur et des scripts embarques
+        shell: bash
+        run: |
+          node --check moteur.js
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess, tempfile
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.active=False; self.kind=''; self.parts=[]; self.scripts=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag=='script':
+                      a=dict(attrs); self.active='src' not in a; self.kind=a.get('type',''); self.parts=[]
+              def handle_data(self, data):
+                  if self.active: self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag=='script' and self.active:
+                      if self.kind in ('','text/javascript','module'):
+                          self.scripts.append(('module' if self.kind=='module' else 'script',''.join(self.parts)))
+                      self.active=False
+          p=Scripts(); p.feed(Path('index.html').read_text(encoding='utf-8'))
+          print(f'{len(p.scripts)} scripts JavaScript embarques')
+          for i,(kind,code) in enumerate(p.scripts,1):
+              suffix='.mjs' if kind=='module' else '.js'
+              with tempfile.NamedTemporaryFile('w',suffix=suffix,encoding='utf-8') as f:
+                  f.write(code); f.flush()
+                  subprocess.run(['node','--check',f.name],check=True)
+              print(f'Script {i} ({kind}) : syntaxe OK')
+          PY
+      - name: Controle des liens internes et fichiers references
+        shell: python
+        run: |
+          from pathlib import Path
+          import re
+          html=Path('index.html').read_text(encoding='utf-8')
+          missing=[]
+          for target in set(re.findall(r'(?:href|src)=["\']([^"\']+)["\']',html)):
+              if target.startswith(('#','http:','https:','mailto:','tel:','data:','javascript:','//')): continue
+              path=target.split('?',1)[0].split('#',1)[0].lstrip('/')
+              if not path: continue
+              if not Path(path).exists(): missing.append(target)
+          for target in missing: print('LIEN LOCAL ABSENT:',target)
+          if missing: raise SystemExit(1)
+          print('Fichiers locaux references : presents')
+      - name: Verification HTTP publique (information seulement)
+        shell: bash
+        run: |
+          for url in 'https://miauniverse.github.io/' 'https://calm-limit-6000.lespotagersduventouxinfluencen.workers.dev/chat'; do
+            echo "Controle HTTP: $url"
+            curl -sS -L -I --connect-timeout 8 --max-time 15 -o /dev/null -w 'Code HTTP: %{http_code}\n' "$url" || true
+          done
+          echo 'Un statut HTTP ne valide ni la securite ni le fonctionnement conversationnel.'
