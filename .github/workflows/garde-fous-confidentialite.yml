@@ -11,6 +11,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verifier la syntaxe du moteur JavaScript
+        run: node --check moteur.js
+      - name: Verifier la syntaxe des scripts integres au site
+        shell: python
+        run: |
+          from pathlib import Path
+          import re, subprocess, tempfile
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script\\b[^>]*>(.*?)</script\\s*>', html, flags=re.I | re.S)
+          with tempfile.TemporaryDirectory() as directory:
+              for i, script in enumerate(scripts):
+                  if not script.strip():
+                      continue
+                  path = Path(directory) / f"inline-{i}.js"
+                  path.write_text(script, encoding="utf-8")
+                  subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"{len(scripts)} blocs de scripts inspectes")
       - name: Verifier les protections de base
         shell: python
         run: |
