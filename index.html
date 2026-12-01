@@ -1395,6 +1395,8 @@ function speak(content) {
     function recover(error) {
         if (currentUtterance !== utterance) return;
         clearInterval(miaSpeechWatchdog);
+        clearTimeout(miaSpeechTimer);
+        miaLiveCaption("");
         currentUtterance = null;
         byId("avatar").classList.remove("speaking");
         resetLips();
