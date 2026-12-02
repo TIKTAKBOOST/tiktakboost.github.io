@@ -5,7 +5,7 @@
 </style></head><body>
 <header><a href="index.html">Mia Universe</a><nav aria-label="Navigation"><a href="index.html">Accueil Mia</a><a href="atelier.html" aria-current="page">Studio vidéo</a><a href="conditions.html">Conditions</a><a href="confidentialite.html">Confidentialité</a></nav></header>
 <main><h1>Studio vidéo</h1><p>Décris une scène pour créer un clip animé. Le rendu peut attendre qu’un GPU se libère.</p>
-<section class="panel"><h2>Créer une vidéo</h2><form id="video-form"><label for="prompt">Décris ta scène</label><textarea id="prompt" required maxlength="2500" placeholder="Un chat roux marche dans un jardin ensoleillé, caméra stable, mouvement naturel."></textarea><div class="actions"><label for="duration">Durée</label><select id="duration" style="padding:12px;border-radius:10px;background:#0e1728;color:white;border:1px solid #455b79"><option value="1">1 seconde</option><option value="2" selected>2 secondes</option><option value="3">3 secondes</option><option value="5">5 secondes</option></select><button class="primary" type="submit" id="generate">Générer ma vidéo</button></div></form><p id="status" role="status" aria-live="polite">Décris ta scène pour lancer la génération.</p><div id="result" class="panel" hidden><h2>Aperçu de ta vidéo</h2><video id="video" controls playsinline preload="metadata" style="width:100%;max-height:68dvh;border-radius:12px;background:black"></video><p><button id="download" class="primary" type="button" disabled>Télécharger la vidéo MP4</button></p><p id="result-info" class="hint"></p></div></section>
+<section class="panel"><h2>Créer une vidéo</h2><form id="video-form"><label for="prompt">Décris ta scène</label><textarea id="prompt" required maxlength="2500" placeholder="Un chat roux marche dans un jardin ensoleillé, caméra stable, mouvement naturel."></textarea><div class="actions"><label for="duration">Durée</label><select id="duration" style="padding:12px;border-radius:10px;background:#0e1728;color:white;border:1px solid #455b79"><option value="1">1 seconde</option><option value="2" selected>2 secondes</option><option value="3">3 secondes</option><option value="5">5 secondes</option></select><button class="primary" type="submit" id="generate">Générer ma vidéo</button></div><p class="hint"><label><input id="enhance" type="checkbox"> Améliorer ma description avec l’IA</label><br>Par défaut, le moteur reçoit exactement ton texte. Si tu actives l’amélioration, tu pourras vérifier le texte reformulé après la génération.</p></form><p id="status" role="status" aria-live="polite">Décris ta scène pour lancer la génération.</p><div id="result" class="panel" hidden><h2>Aperçu de ta vidéo</h2><video id="video" controls playsinline preload="metadata" style="width:100%;max-height:68dvh;border-radius:12px;background:black"></video><p><button id="download" class="primary" type="button" disabled>Télécharger la vidéo MP4</button></p><p id="result-info" class="hint"></p><details><summary>Texte transmis au modèle</summary><p id="used-prompt" class="hint"></p></details></div></section>
 <p class="hint">La disponibilité du rendu dépend de la capacité du GPU partagé.</p></main>
 
 <script type="module">
@@ -20,6 +20,8 @@ const video = document.getElementById("video");
 const download = document.getElementById("download");
 const info = document.getElementById("result-info");
 const button = document.getElementById("generate");
+const enhance = document.getElementById("enhance");
+const usedPrompt = document.getElementById("used-prompt");
 
 const provider = new URL("https://lightricks-ltx-2-5.hf.space/");
 let objectUrl = "";
@@ -28,6 +30,7 @@ function resetResult() {
   result.hidden = true;
   download.disabled = true;
   info.textContent = "";
+  usedPrompt.textContent = "";
   video.removeAttribute("src");
   video.load();
   if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -56,9 +59,12 @@ form.addEventListener("submit", async event => {
   status.textContent = "Connexion au moteur vidéo…";
   try {
     const app = await Client.connect("Lightricks/LTX-2.5");
-    status.textContent = "Demande envoyée. En attente du rendu sur GPU…";
-    const args = [description, null, 832, 512, Number(duration.value), 42, "conv", false, true, true];
+    status.textContent = enhance.checked
+      ? "Demande envoyée. Le moteur améliore ta description puis génère la vidéo…"
+      : "Demande envoyée avec ta description exacte. En attente du rendu sur GPU…";
+    const args = [description, null, 832, 512, Number(duration.value), 42, "conv", false, true, enhance.checked];
     const reply = await app.predict("/run", args);
+    usedPrompt.textContent = typeof reply.data?.[1] === "string" ? reply.data[1] : description;
 
     fetchingFile = true;
     status.textContent = "Récupération du MP4…";
