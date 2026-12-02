@@ -57,7 +57,7 @@ form.addEventListener("submit", async event => {
   try {
     const app = await Client.connect("Lightricks/LTX-2.5");
     status.textContent = "Demande envoyée. En attente du rendu sur GPU…";
-    const args = [description, null, 832, 512, Number(duration.value), 42, "conv", false, true, false];
+    const args = [description, null, 832, 512, Number(duration.value), 42, "conv", false, true, true];
     const reply = await app.predict("/run", args);
 
     fetchingFile = true;
