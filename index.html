@@ -1884,9 +1884,7 @@ byId("composer").onsubmit = async event => {
     const videoRequest = !attachedText && /(?:cr[ée]e|g[ée]n[èe]re|fabrique|produis|fais(?:-moi)?)\s+(?:une?\s+)?(?:vid[ée]o|clip|film)/i.test(question);
     if (videoRequest) {
         addMessage("user", question);
-        const notice = "La création de vidéos est actuellement en construction sur Mia Universe. Elle n'est pas encore disponible.";
-        addMessage("assistant", notice);
-        if (byId("voice").checked) speak(notice);
+        window.location.assign("atelier.html?videoPrompt=" + encodeURIComponent(question));
         return;
     }
 
