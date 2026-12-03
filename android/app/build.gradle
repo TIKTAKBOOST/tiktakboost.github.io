@@ -22,7 +22,7 @@ def bundledSite = tasks.register('bundleMiaSite', Sync) {
         exclude 'test-*.html', 'laboratoire-*.html'
     }
     from(layout.projectDirectory.dir('src/main/assets')) {
-        include 'mia-app-interface.css', 'mia-app-interface.js', 'mia-avatar-female.glb'
+        include 'mia-app-interface.css', 'mia-app-interface.js', 'mia-avatar-female.glb', 'mia-guide-survie.html'
     }
     into bundledSiteDir
     doLast { assert new File(destinationDir, 'index.html').isFile() : 'Missing bundled Mia index.html' }
