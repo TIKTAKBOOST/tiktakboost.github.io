@@ -495,7 +495,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
     </aside>
 
-    <section class="studio" aria-label="Conversation">
+    <section class="studio" id="mia-conversation-panel" aria-label="Conversation">
 
         <div class="bar">
 
@@ -598,6 +598,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
     </section>
 
+<button id="chat-toggle" class="chat-toggle" type="button" aria-controls="mia-conversation-panel" aria-expanded="true" aria-label="Masquer la conversation" title="Masquer la conversation"><span class="chat-toggle-icon" aria-hidden="true">×</span><span class="sr-only">Masquer la conversation</span></button>
 <section class="bridge-view" id="bridge-view" hidden><header><span id="deck-title">Module</span><button id="deck-close" type="button">Retour à la conversation</button></header><iframe id="deck-frame" title="Module du studio"></iframe></section></main>
 
 <footer>
@@ -2843,5 +2844,54 @@ body.mia-android-app:has(#message:focus) main.mia-home:not(.deck-open){
 </script>
 
   <link rel="stylesheet" href="mia-universe-visual.css?v=forest08">
+
+<style id="mia-collapsible-conversation">
+/* Petit volet latéral : Mia reste plein écran quand la conversation est repliée. */
+.chat-toggle{
+  position:fixed!important;right:0!important;top:50%!important;transform:translateY(-50%)!important;
+  z-index:10001!important;width:38px!important;min-height:68px!important;padding:8px 5px!important;
+  display:grid!important;place-items:center!important;border:1px solid #c9b8ff!important;
+  border-right:0!important;border-radius:16px 0 0 16px!important;color:#fff!important;
+  background:linear-gradient(180deg,#28135def,#101b36ed)!important;
+  box-shadow:0 0 18px #9a55ff75,0 6px 18px #0008!important;font-size:23px!important;
+  cursor:pointer!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.chat-toggle:hover{filter:brightness(1.18)}
+.chat-toggle:focus-visible{outline:3px solid #79dfff!important;outline-offset:3px!important}
+main.mia-home.chat-hidden{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;
+  width:100%!important;max-width:none!important;flex:1 1 auto!important;height:auto!important;min-height:0!important;
+  max-height:none!important;gap:0!important;padding:0!important;margin:0!important;overflow:hidden!important;
+}
+main.mia-home.chat-hidden>#avatar{
+  display:block!important;grid-column:1!important;grid-row:1!important;width:100%!important;height:100%!important;
+  min-height:0!important;max-height:none!important;aspect-ratio:auto!important;border:0!important;border-radius:0!important;
+}
+main.mia-home.chat-hidden>#mia-conversation-panel{display:none!important}
+main.mia-home.chat-hidden #avatar .live-subtitles{display:none!important}
+@media(max-width:760px){
+  .chat-toggle{top:auto!important;bottom:calc(50% - 34px)!important;right:0!important;width:36px!important;min-height:62px!important}
+  main.mia-home.chat-hidden{height:calc(100dvh - 54px)!important;max-height:calc(100dvh - 54px)!important}
+  main.mia-home.chat-hidden>#avatar{height:100%!important}
+}
+</style>
+<script id="mia-collapsible-conversation-script">
+(()=>{
+  const main=document.querySelector("main.mia-home");
+  const panel=document.getElementById("mia-conversation-panel");
+  const toggle=document.getElementById("chat-toggle");
+  if(!main||!panel||!toggle)return;
+  toggle.addEventListener("click",()=>{
+    const hidden=main.classList.toggle("chat-hidden");
+    const label=hidden?"Ouvrir la conversation":"Masquer la conversation";
+    toggle.setAttribute("aria-expanded",String(!hidden));
+    toggle.setAttribute("aria-label",label);
+    toggle.setAttribute("title",label);
+    toggle.querySelector(".chat-toggle-icon").textContent=hidden?"☰":"×";
+    toggle.querySelector(".sr-only").textContent=label;
+    if(hidden&&panel.contains(document.activeElement))toggle.focus();
+  });
+})();
+</script>
 </body>
 </html>
