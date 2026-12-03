@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
  }
 
  private void startLiveListening() {
-  if (!foreground || !liveListening || miaSpeaking || recognizer != null || web == null || !home(web.getUrl())
+  if (!foreground || !liveListening || recognizer != null || web == null || !home(web.getUrl())
       || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
 
   try {
@@ -159,8 +159,8 @@ public class MainActivity extends Activity {
      miaSpeaking = true;
      activeSpeechId = line.getString("id");
      microphoneHandler.removeCallbacks(listenAgain);
-     // Pause Android speech recognition while Mia speaks to prevent acoustic echo.
-     releaseMicrophone();
+     // Keep Android speech recognition active during TTS so user speech can interrupt automatically.
+     if (recognizer == null) startLiveListening();
      if (voice == null || !frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
          line.getString("id")) == TextToSpeech.ERROR) { activeSpeechId = null; miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 1200); return "Voix française Android indisponible."; }
      break;
@@ -210,6 +210,9 @@ public class MainActivity extends Activity {
    frenchReady = voice.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE;
    voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
     public void onStart(String id) { if (id.equals(activeSpeechId)) signal("start", id); }
+    @Override public void onRangeStart(String id, int start, int end, Bundle params) {
+     if (id.equals(activeSpeechId)) signal("boundary", id + ":" + end);
+    }
     public void onDone(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("end", id); microphoneHandler.postDelayed(listenAgain, 1200); }
     public void onError(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("error", id); microphoneHandler.postDelayed(listenAgain, 1200); }
    });
