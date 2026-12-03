@@ -15,6 +15,7 @@ import android.os.Build;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.ValueCallback;
 import java.io.IOException;
 import android.content.Intent;
 import android.speech.RecognizerIntent;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
  private TextToSpeech voice;
  private boolean frenchReady;
  private String exportText;
+ private ValueCallback<Uri[]> pendingPhotoChooser;
  private final Handler microphoneHandler = new Handler(Looper.getMainLooper());
  private final Runnable listenAgain = this::startLiveListening;
  private SpeechRecognizer recognizer;
@@ -59,7 +61,7 @@ public class MainActivity extends Activity {
  }
 
  private void startLiveListening() {
-  if (!foreground || !liveListening || recognizer != null || web == null || !home(web.getUrl())
+  if (!foreground || !liveListening || miaSpeaking || recognizer != null || web == null || !home(web.getUrl())
       || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
 
   try {
@@ -159,8 +161,8 @@ public class MainActivity extends Activity {
      miaSpeaking = true;
      activeSpeechId = line.getString("id");
      microphoneHandler.removeCallbacks(listenAgain);
-     // Keep Android speech recognition active during TTS so user speech can interrupt automatically.
-     if (recognizer == null) startLiveListening();
+     // Pause Android speech recognition while Mia speaks to prevent acoustic echo.
+     releaseMicrophone();
      if (voice == null || !frenchReady || voice.speak(line.getString("text"), TextToSpeech.QUEUE_FLUSH, null,
          line.getString("id")) == TextToSpeech.ERROR) { activeSpeechId = null; miaSpeaking = false; microphoneHandler.postDelayed(listenAgain, 1200); return "Voix française Android indisponible."; }
      break;
@@ -173,6 +175,10 @@ public class MainActivity extends Activity {
      startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
          .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "reponse-mia.txt"), 203);
      break;
+    case "save-guide":
+     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+         .setType("application/pdf").putExtra(Intent.EXTRA_TITLE, "LunIa-Survivor-Guide-hors-reseau.pdf"), 205);
+     break;
     default: return "Commande inconnue.";
    }
    return "";
@@ -180,6 +186,24 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int request, int result, Intent data) {
   super.onActivityResult(request, result, data);
+  if (request == 205) {
+   if (result != RESULT_OK || data == null || data.getData() == null || !home(web.getUrl())) return;
+   try (InputStream input = getAssets().open("guide-survie-hors-reseau-mia.pdf");
+        OutputStream output = getContentResolver().openOutputStream(data.getData(), "wt")) {
+    if (output == null) throw new IOException();
+    byte[] buffer = new byte[8192];
+    int n;
+    while ((n = input.read(buffer)) != -1) output.write(buffer, 0, n);
+    signal("status", "Guide PDF enregistré. Tu peux l’ouvrir hors réseau avec un lecteur PDF.");
+   } catch (Exception error) { signal("status", "Impossible d’enregistrer le guide PDF."); }
+   return;
+  }
+  if (request == 204) {
+   ValueCallback<Uri[]> callback = pendingPhotoChooser;
+   pendingPhotoChooser = null;
+   if (callback != null) callback.onReceiveValue(validatePhotoUris(WebChromeClient.FileChooserParams.parseResult(result, data)));
+   return;
+  }
   try {
    if (result != RESULT_OK || data == null || !home(web.getUrl())) return;
    if (request == 202 && data.getData() != null) {
@@ -203,6 +227,17 @@ public class MainActivity extends Activity {
   } catch (Exception e) { signal("status", request == 202 ? "Choisis un petit fichier texte UTF-8." : "Enregistrement impossible."); }
   finally { if (request == 203) exportText = null; }
  }
+ private Uri[] validatePhotoUris(Uri[] candidates) {
+  if (candidates == null) return null;
+  ArrayList<Uri> images = new ArrayList<>();
+  for (Uri uri : candidates) {
+   if (uri == null || !"content".equals(uri.getScheme()) || uri.getAuthority() == null
+       || uri.getAuthority().startsWith(getPackageName())) continue;
+   String type = getContentResolver().getType(uri);
+   if (type != null && type.toLowerCase(Locale.ROOT).startsWith("image/")) images.add(uri);
+  }
+  return images.isEmpty() ? null : images.toArray(new Uri[0]);
+ }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
   voice = new TextToSpeech(this, code -> {
@@ -210,9 +245,6 @@ public class MainActivity extends Activity {
    frenchReady = voice.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE;
    voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
     public void onStart(String id) { if (id.equals(activeSpeechId)) signal("start", id); }
-    @Override public void onRangeStart(String id, int start, int end, int frame) {
-     if (id.equals(activeSpeechId)) signal("boundary", id + ":" + end);
-    }
     public void onDone(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("end", id); microphoneHandler.postDelayed(listenAgain, 1200); }
     public void onError(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("error", id); microphoneHandler.postDelayed(listenAgain, 1200); }
    });
@@ -225,31 +257,71 @@ public class MainActivity extends Activity {
   web.getSettings().setAllowFileAccess(false);
   web.getSettings().setAllowContentAccess(false);
   web.setWebViewClient(new WebViewClient() {
+   private boolean isAllowedAppUrl(Uri url) {
+    return url != null && "https".equals(url.getScheme()) && SITE_HOST.equals(url.getHost())
+        && (url.getPort() == -1 || url.getPort() == 443);
+   }
+   @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+    // Keep navigation inside the bundled Mia site. External links cannot turn the app WebView
+    // into an arbitrary web browser or inherit the app's microphone bridge.
+    return !isAllowedAppUrl(request.getUrl());
+   }
+   @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+    return !isAllowedAppUrl(Uri.parse(url));
+   }
    @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
     Uri url = request.getUrl();
-    if (!"GET".equals(request.getMethod()) || !"https".equals(url.getScheme())
-        || !SITE_HOST.equals(url.getHost()) || (url.getPort() != -1 && url.getPort() != 443)) {
+    if (!"GET".equals(request.getMethod()) || !isAllowedAppUrl(url)) {
      return null;
     }
     String path = url.getPath();
     if ("/".equals(path)) path = "/index.html";
-    if (path == null || !path.matches("/[a-zA-Z0-9_-]+[.](html|css|js|webp)")) return null;
+    if (path == null || !path.matches("/[a-zA-Z0-9_-]+[.](html|css|js|webp|svg)")) return null;
 
     String mimeType;
     if (path.endsWith(".html")) mimeType = "text/html";
     else if (path.endsWith(".css")) mimeType = "text/css";
     else if (path.endsWith(".js")) mimeType = "text/javascript";
+    else if (path.endsWith(".svg")) mimeType = "image/svg+xml";
     else mimeType = "image/webp";
     try {
      return new WebResourceResponse(
-         mimeType, path.endsWith(".webp") ? null : "UTF-8", getAssets().open(path.substring(1)));
+         mimeType, (path.endsWith(".webp")) ? null : "UTF-8", getAssets().open(path.substring(1)));
     } catch (IOException ignored) {
      String fallback = "<html lang=\"fr\"><meta charset=\"utf-8\"><body>Ressource locale Mia indisponible.</body></html>";
      return new WebResourceResponse("text/html", "UTF-8", new java.io.ByteArrayInputStream(fallback.getBytes(StandardCharsets.UTF_8)));
     }
    }
+   @Override public void onPageFinished(WebView view, String url) {
+    super.onPageFinished(view, url);
+    if (!home(url)) return;
+    view.evaluateJavascript("(function(){if(window.__miaOfflineKnowledgeLoader)return;window.__miaOfflineKnowledgeLoader=true;var s=document.createElement('script');s.src='https://miauniverse.github.io/mia-offline-knowledge.js?v=228';document.head.appendChild(s);})();", null);
+   }
   });
   web.setWebChromeClient(new WebChromeClient() {
+   @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+    if (!home(view.getUrl())) { callback.onReceiveValue(null); return false; }
+    boolean imageRequest = false;
+    for (String type : params.getAcceptTypes()) {
+     if (type != null && (type.equals("image/*") || type.startsWith("image/"))) imageRequest = true;
+    }
+    if (!imageRequest || params.getMode() != FileChooserParams.MODE_OPEN) {
+     callback.onReceiveValue(null);
+     return false;
+    }
+    if (pendingPhotoChooser != null) pendingPhotoChooser.onReceiveValue(null);
+    pendingPhotoChooser = callback;
+    try {
+     Intent picker = params.createIntent();
+     picker.setType("image/*");
+     startActivityForResult(picker, 204);
+     return true;
+    } catch (Exception error) {
+     pendingPhotoChooser = null;
+     callback.onReceiveValue(null);
+     return false;
+    }
+   }
    @Override public boolean onJsPrompt(WebView view, String url, String message, String value, JsPromptResult result) {
     if (!home(url) || !home(view.getUrl()) || !message.startsWith("mia:")) return false;
     result.confirm(command(message.substring(4), value));
@@ -288,5 +360,5 @@ public class MainActivity extends Activity {
   else signal("mic-paused", "Autorise le microphone Android pour parler à Mia, ou utilise le clavier.");
  }
  @Override public void onBackPressed() { if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }
- @Override protected void onDestroy(){ releaseMicrophone(); if (voice != null) { voice.stop(); voice.shutdown(); } web.destroy(); web = null; super.onDestroy(); }
+ @Override protected void onDestroy(){ releaseMicrophone(); if (pendingPhotoChooser != null) { pendingPhotoChooser.onReceiveValue(null); pendingPhotoChooser = null; } if (voice != null) { voice.stop(); voice.shutdown(); } if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
 }
