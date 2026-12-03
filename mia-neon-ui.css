@@ -1,0 +1,58 @@
+/* Identité visuelle commune M’IA : panneaux clairs, fond nuit, accents néon. */
+:root{
+  color-scheme:dark;
+  --mia-night:#07101f;
+  --mia-panel:#101b30;
+  --mia-purple:#a855f7;
+  --mia-violet:#7c3aed;
+  --mia-blue:#2563eb;
+  --mia-cyan:#22d3ee;
+  --mia-green:#10b981;
+  --mia-lilac:#f3edff;
+  --mia-ink:#f7f5ff;
+  --mia-text:#161126;
+}
+html,body{background:radial-gradient(ellipse at 18% 0%,#2c1f55 0,transparent 42%),radial-gradient(ellipse at 92% 38%,#12384a 0,transparent 42%),var(--mia-night)!important;color:var(--mia-ink)!important}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important}
+a{color:#9feaff}
+header,.site-header{background:linear-gradient(110deg,#090f20f5,#11152bf2)!important;border-bottom:1px solid #9a72ff88!important;box-shadow:0 6px 26px #05061188!important;backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:10px;color:#fff!important;text-decoration:none}
+.brand .portrait-mark{width:48px!important;height:48px!important;flex:0 0 48px;background:url("mia-site-logo.webp") center/cover no-repeat!important;border:1px solid #8ceeff!important;border-radius:50%!important;box-shadow:0 0 16px #a855f788,0 0 22px #22d3ee55!important}
+.site-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.site-nav>a,.site-nav>details>summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 15px!important;border:1px solid #c5b5ff!important;border-radius:19px!important;color:white!important;text-decoration:none!important;font-weight:700;background:linear-gradient(135deg,#7c3aed,#c026d3)!important;box-shadow:0 0 12px #a855f766,inset 0 1px #ffffff55;cursor:pointer}
+.site-nav>a:nth-of-type(3n+2){background:linear-gradient(135deg,#1646bb,#168bd0)!important;border-color:#76d9ff!important;box-shadow:0 0 12px #258cff77,inset 0 1px #ffffff55}
+.site-nav>a:nth-of-type(3n){background:linear-gradient(135deg,#07834f,#13b981)!important;border-color:#6bf0b7!important;box-shadow:0 0 12px #10b98177,inset 0 1px #ffffff55}
+.site-nav a[aria-current]{outline:2px solid #fff9;outline-offset:2px}
+.site-nav details{position:relative}
+.site-nav details>summary{list-style:none}
+.site-nav details>summary::-webkit-details-marker{display:none}
+.site-nav .nav-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:100;min-width:210px;padding:9px;display:grid;gap:7px;background:#10172bf5;border:1px solid #9c7dff;border-radius:18px;box-shadow:0 12px 32px #0009}
+.site-nav .nav-menu a{display:block;padding:11px 13px;border-radius:13px;color:#fff;text-decoration:none;background:linear-gradient(120deg,#241748,#17253d);border:1px solid #8e78d8}
+button,.button,.primary,input,select,textarea{font:inherit;border-radius:18px!important}
+button,.button,.primary{min-height:44px;padding:10px 16px!important;border:1px solid #e8d8ff!important;color:#fff!important;background:linear-gradient(135deg,#7c3aed,#c026d3)!important;box-shadow:0 0 12px #a855f766,inset 0 1px #ffffff55!important;font-weight:750!important;transition:filter .15s,transform .15s,box-shadow .15s}
+button:hover:enabled,.button:hover,.primary:hover{filter:brightness(1.13);transform:translateY(-1px);box-shadow:0 0 19px #b05bff99,inset 0 1px #ffffff77!important}
+button:disabled{opacity:.55}
+#mic,.blue-action,.site-nav>a:nth-of-type(3n+2){background:linear-gradient(135deg,#1646bb,#168bd0)!important;border-color:#76d9ff!important;box-shadow:0 0 13px #258cff77,inset 0 1px #ffffff55!important}
+#send,.green-action,.safe-action{background:linear-gradient(135deg,#07834f,#13b981)!important;border-color:#6bf0b7!important;box-shadow:0 0 13px #10b98177,inset 0 1px #ffffff55!important}
+input,select,textarea{background:#121c31!important;color:#fff!important;border:1px solid #8c82bd!important;padding:12px!important}
+input::placeholder,textarea::placeholder{color:#c3bdd5!important}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #79e7ff!important;outline-offset:3px}
+.studio,.panel,section,article,.bridge-view,.knowledge{background:linear-gradient(145deg,#111a30f5,#111225f5)!important;border:1px solid #6c68a0!important;border-radius:24px!important;box-shadow:0 12px 36px #05061177,0 0 16px #6c45b944}
+#conversation{gap:15px}
+.bubble,#conversation .bubble,.mia-message,.message-card{max-width:min(94%,760px);padding:16px 18px!important;border-radius:24px!important;border:2px solid #d6bdff!important;background:linear-gradient(145deg,#fff,#f0e9ff)!important;color:var(--mia-text)!important;box-shadow:0 0 14px #b778ff99,0 5px 16px #100b2a33!important;line-height:1.55}
+.bubble.user,#conversation .bubble.user{background:linear-gradient(145deg,#fff,#f0e9ff)!important;color:var(--mia-text)!important;border-color:#d6bdff!important}
+.bubble strong,#conversation .bubble strong,.message-card strong{display:inline-flex!important;align-items:center;min-height:32px;padding:5px 13px!important;margin:0 0 9px!important;border-radius:18px!important;background:linear-gradient(120deg,#6d28d9,#c026d3)!important;color:#fff!important;font-size:.95rem!important;letter-spacing:.04em;box-shadow:0 0 12px #9333ea88}
+.site-nav a,button,summary{ -webkit-tap-highlight-color:transparent }
+footer{color:#d8d1ed}
+footer a{color:#a9eaff!important}
+@media(max-width:720px){
+  header,.site-header{padding:9px 12px!important}
+  .brand .portrait-mark{width:42px!important;height:42px!important;flex-basis:42px}
+  .site-nav{gap:7px!important;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:none}
+  .site-nav>a,.site-nav>details>summary{min-height:42px;padding:8px 12px!important;font-size:14px!important}
+  .site-nav .nav-menu{position:fixed;left:12px;right:12px;top:auto;margin-top:8px}
+  #conversation{padding:10px!important}
+  .bubble,#conversation .bubble,.mia-message,.message-card{max-width:100%;padding:13px 14px!important;border-radius:21px!important}
+  button,.button,.primary{min-height:46px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
