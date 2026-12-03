@@ -7,9 +7,9 @@ android {
         applicationId 'fr.miauniverse.mia226'
         minSdk 26
         targetSdk 35
-        versionCode 227
-        versionName '2.2.27'
-        resValue 'string', 'mia_app_label', 'Mia Universe 2.2.27'
+        versionCode 228
+        versionName '2.2.6'
+        resValue 'string', 'mia_app_label', 'Mia Universe 2.2.6'
     }
 
 }
