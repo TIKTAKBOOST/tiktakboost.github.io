@@ -6,8 +6,8 @@ android {
     defaultConfig {
         applicationId 'com.miauniverse.survivor20'
         minSdk 23
-        targetSdk 35
-        versionCode 202
+        targetSdk 28
+        versionCode 203
         versionName '2.0'
         resValue 'string', 'mia_app_label', 'Survivor 2.0'
     }
