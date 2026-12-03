@@ -56,3 +56,7 @@ footer a{color:#a9eaff!important}
   button,.button,.primary{min-height:46px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Les pages secondaires gardent le logo visible dans leur lien de retour à l'accueil. */
+header>a:first-child:not(.brand){display:inline-flex;align-items:center;gap:10px;font-weight:800;text-decoration:none}
+header>a:first-child:not(.brand)::before{content:"";display:inline-block;width:48px;height:48px;flex:0 0 48px;background:url("mia-site-logo.webp") center/cover no-repeat;border:1px solid #8ceeff;border-radius:50%;box-shadow:0 0 16px #a855f788,0 0 22px #22d3ee55}
