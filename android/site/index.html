@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lun'Ia Survivor 2.0 · Mia</title>
+<title>Survivor 2.0 · Mia</title>
 
 <style>
 :root {
@@ -419,34 +419,72 @@ main.mia-home:not(.deck-open)>#avatar{min-height:0!important;height:100%!importa
 main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!important}
 }
 </style>
+<style id="survivor-clean-app-interface">
+#survivor-splash[hidden],#survivor-settings-panel[hidden]{display:none!important}
+body.mia-android-app{height:100dvh!important;min-height:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;background:#07111b!important;color:#f4f8fc!important;font-family:system-ui,sans-serif}
+body.mia-android-app .site-header{position:relative!important;z-index:30!important;display:flex!important;flex:0 0 62px!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;height:62px!important;min-height:62px!important;padding:7px 16px!important;background:#08121feF!important;border-bottom:1px solid #6ccfe055!important;backdrop-filter:blur(15px)}
+body.mia-android-app .site-header .brand{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;margin:0!important;text-decoration:none!important;letter-spacing:0!important;font-size:1rem!important}
+body.mia-android-app .portrait-mark{display:block!important;flex:0 0 42px!important;width:42px!important;height:42px!important;margin:0!important;border:2px solid #76e4ec!important;border-radius:50%!important;background-image:url("mia-forest-hero.webp")!important;background-size:cover!important;background-position:50% 23%!important;box-shadow:0 0 15px #59e9ff55!important}
+body.mia-android-app .survivor-brand-copy{display:grid;gap:1px}body.mia-android-app .survivor-brand-copy strong{font-size:15px;letter-spacing:.01em;color:#f8fbff}body.mia-android-app .survivor-brand-copy small{font-size:10px;color:#aabed0;font-weight:500;letter-spacing:0}
+body.mia-android-app #survivor-settings-button{width:42px;height:42px;border-radius:50%;border:1px solid #83d6e65c;background:#142236;color:#e9fbff;font-size:22px}
+#survivor-settings-panel{position:fixed;top:68px;right:12px;z-index:90;width:min(330px,calc(100vw - 24px));padding:16px;border:1px solid #6fb9d766;border-radius:18px;background:#0d1928f5;box-shadow:0 18px 50px #000b;color:#eaf3fb}.survivor-settings-heading{display:flex;align-items:center;justify-content:space-between}.survivor-settings-heading button{font-size:22px;min-width:36px}#survivor-settings-panel p{font-size:12px;color:#b9c9d6;line-height:1.45}
+body.mia-android-app main.mia-home:not(.deck-open){display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(190px,40svh) minmax(185px,1fr) 64px!important;flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:8px 10px 6px!important;gap:8px!important;overflow:hidden!important}
+body.mia-android-app main.mia-home:not(.deck-open)>#avatar{grid-column:1!important;grid-row:1!important;position:relative!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;border:1px solid #70d9e666!important;border-radius:22px!important;overflow:hidden!important;background:#0c1a28!important;box-shadow:0 10px 35px #0006!important}
+body.mia-android-app #avatar .mia-android-portrait{display:block!important;visibility:visible!important;position:absolute!important;inset:0!important;left:0!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:50% 27%!important;filter:none!important;z-index:1!important}body.mia-android-app #avatar .mia-3d-host{display:none!important}
+body.mia-android-app #avatar:before{content:""!important;position:absolute!important;inset:0!important;z-index:2!important;background:linear-gradient(180deg,#06132118 20%,#07111b35 54%,#06101ded 100%)!important}body.mia-android-app #avatar:after{display:none!important}
+body.mia-android-app #avatar .live-top{position:absolute!important;z-index:4!important;top:12px!important;left:12px!important;right:12px!important;display:flex!important;justify-content:space-between!important}
+body.mia-android-app #avatar .live-pill,body.mia-android-app #avatar .live-name{border:1px solid #a2edee66!important;border-radius:999px!important;background:#071522bd!important;color:#e6ffff!important;padding:7px 11px!important;font-size:10px!important;letter-spacing:.1em!important}
+body.mia-android-app #avatar .live-subtitles{z-index:4!important;bottom:15px!important;left:10%!important;right:10%!important;font-size:16px!important;color:white!important;background:#07111bc0!important;border:1px solid #9deafa55!important;border-radius:14px!important;padding:10px 14px!important}body.mia-android-app .mia-3d-status{display:none!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio{grid-column:1!important;grid-row:2!important;display:flex!important;flex-direction:column!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;border:1px solid #63829970!important;border-radius:20px!important;background:linear-gradient(160deg,#111e2df5,#0b1421f7)!important;box-shadow:0 10px 30px #0005!important;overflow:hidden!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio>.bar{flex:0 0 auto!important;display:flex!important;align-items:center!important;justify-content:space-between!important;padding:7px 10px!important;border-bottom:1px solid #82bfdc25!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio>.bar button{min-height:34px!important;padding:5px 9px!important;border-radius:999px!important;background:#15273a!important;border:1px solid #6598ad55!important;color:#eaf7fc!important;font-size:11px!important}body.mia-android-app main.mia-home:not(.deck-open)>.studio>.bar .voice{display:none!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio>#conversation{display:flex!important;flex:1 1 0!important;min-height:0!important;max-height:none!important;overflow:auto!important;padding:9px!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio>.controls{flex:0 0 auto!important;max-height:58%!important;overflow:auto!important;padding:7px 9px!important;background:transparent!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio #status{font-size:10px!important;color:#a8becb!important;margin:0 0 3px!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio #mic{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:44px!important;width:44px!important;height:44px!important;min-height:44px!important;margin:0 7px 0 0!important;border:1px solid #6be4ed!important;border-radius:50%!important;background:linear-gradient(145deg,#168b9d,#0c4059)!important;color:white!important;font-size:0!important;box-shadow:0 0 16px #2ce3ff3d!important}body.mia-android-app main.mia-home:not(.deck-open)>.studio #mic:before{content:"♩";font-size:23px}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio #composer{display:flex!important;gap:7px!important;align-items:stretch!important;margin:0!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio #message{flex:1!important;min-height:44px!important;max-height:78px!important;padding:11px 13px!important;border-radius:999px!important;border:1px solid #a9cad14d!important;background:#172534!important;color:#f7fbff!important;font-size:15px!important;resize:none!important}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio #send{min-width:58px!important;min-height:44px!important;padding:6px 12px!important;border-radius:999px!important;background:linear-gradient(110deg,#16b8c5,#8ce5e9)!important;color:#08202a!important;font-weight:750!important}
+body.mia-android-app #survivor-app-nav{grid-column:1!important;grid-row:3!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;align-items:stretch!important;padding:4px!important;border:1px solid #5b778252!important;border-radius:18px!important;background:#101b29f5!important}
+body.mia-android-app #survivor-app-nav button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-width:0!important;min-height:50px!important;padding:4px 2px!important;border:1px solid transparent!important;border-radius:13px!important;background:transparent!important;color:#aac0cf!important;font-size:10px!important;line-height:1.1!important}
+body.mia-android-app #survivor-app-nav button span{font-size:18px!important;line-height:1!important;color:#8ce5e9!important}body.mia-android-app #survivor-app-nav button[aria-current=page]{background:linear-gradient(145deg,#163d4b,#142b40)!important;border-color:#6fe3e777!important;color:#f4ffff!important}
+body.mia-android-app main.mia-home:not(.deck-open)>aside,body.mia-android-app main.mia-home:not(.deck-open)>.bridge-view,body.mia-android-app>footer{display:none!important}
+body.mia-android-app #survivor-splash:not([hidden]){position:fixed;inset:0;z-index:1000;display:grid;place-items:end center;overflow:hidden;background:#06121b url("mia-forest-hero.webp") 50% 25%/cover no-repeat}
+body.mia-android-app .survivor-splash-shade{position:absolute;inset:0;background:linear-gradient(180deg,#04101c22 15%,#04101c12 42%,#04101cd9 78%,#04101cf5 100%)}
+body.mia-android-app .survivor-splash-content{position:relative;width:min(100%,520px);padding:24px 24px max(34px,env(safe-area-inset-bottom));text-align:center;color:#fff;text-shadow:0 3px 20px #000}
+body.mia-android-app .survivor-splash-mark{display:block;width:68px;height:68px;margin:0 auto 10px;border:2px solid #8ceaf0;border-radius:50%;background:url("mia-forest-hero.webp") 50% 18%/cover;box-shadow:0 0 25px #49d8ed75}
+body.mia-android-app .survivor-kicker{margin:0;color:#a8edf0;font-size:12px;letter-spacing:.27em}body.mia-android-app .survivor-splash-content h1{margin:5px 0;font-size:clamp(38px,11vw,56px);font-weight:750;letter-spacing:-.06em}body.mia-android-app .survivor-splash-content h1 span{color:#8ce9ec}
+body.mia-android-app .survivor-splash-content>p:not(.survivor-kicker){max-width:310px;margin:0 auto 20px;color:#edf6f6;font-size:15px}
+body.mia-android-app #survivor-enter{width:min(270px,90%);min-height:54px;border:1px solid #a0f4f3;border-radius:999px;background:linear-gradient(110deg,#0d7283eb,#19b5c3c9);box-shadow:0 0 25px #53eaff73;color:#fff;font-size:17px;font-weight:700}
+body.mia-android-app[data-survivor-view="fiches"] main.mia-home:not(.deck-open),body.mia-android-app[data-survivor-view="guides"] main.mia-home:not(.deck-open),body.mia-android-app[data-survivor-view="urgence"] main.mia-home:not(.deck-open){grid-template-rows:minmax(0,1fr) 64px!important}
+body.mia-android-app[data-survivor-view="fiches"] main.mia-home:not(.deck-open)>#avatar,body.mia-android-app[data-survivor-view="guides"] main.mia-home:not(.deck-open)>#avatar,body.mia-android-app[data-survivor-view="urgence"] main.mia-home:not(.deck-open)>#avatar{display:none!important}
+body.mia-android-app[data-survivor-view="fiches"] main.mia-home:not(.deck-open)>.studio,body.mia-android-app[data-survivor-view="guides"] main.mia-home:not(.deck-open)>.studio,body.mia-android-app[data-survivor-view="urgence"] main.mia-home:not(.deck-open)>.studio{grid-row:1!important}
+body.mia-android-app[data-survivor-view="fiches"] main.mia-home:not(.deck-open)>.studio>.bar,body.mia-android-app[data-survivor-view="fiches"] main.mia-home:not(.deck-open)>.studio>#conversation,body.mia-android-app[data-survivor-view="guides"] main.mia-home:not(.deck-open)>.studio>.bar,body.mia-android-app[data-survivor-view="guides"] main.mia-home:not(.deck-open)>.studio>#conversation,body.mia-android-app[data-survivor-view="urgence"] main.mia-home:not(.deck-open)>.studio>.bar,body.mia-android-app[data-survivor-view="urgence"] main.mia-home:not(.deck-open)>.studio>#conversation{display:none!important}
+body.mia-android-app[data-survivor-view="fiches"] main.mia-home:not(.deck-open)>.studio>.controls,body.mia-android-app[data-survivor-view="guides"] main.mia-home:not(.deck-open)>.studio>.controls,body.mia-android-app[data-survivor-view="urgence"] main.mia-home:not(.deck-open)>.studio>.controls{display:block!important;flex:1 1 0!important;max-height:none!important;overflow:auto!important;padding:8px!important}
+body.mia-android-app[data-survivor-view="fiches"] #mia-offline-library,body.mia-android-app[data-survivor-view="guides"] #mia-offline-library,body.mia-android-app[data-survivor-view="urgence"] #mia-offline-library{display:block!important;max-height:none!important;margin:0!important;padding:12px!important;border:0!important;background:transparent!important}
+body.mia-android-app[data-survivor-view="guides"] #mia-offline-library>:not(:nth-child(1)):not(:nth-child(2)):not(:nth-child(6)){display:none!important}
+body.mia-android-app[data-survivor-view="fiches"] #mia-offline-library,body.mia-android-app[data-survivor-view="urgence"] #mia-offline-library{height:100%;overflow:auto}
+body.mia-android-app[data-survivor-view="fiches"] #mia-offline-library>div[style*="margin-top:10px"],body.mia-android-app[data-survivor-view="urgence"] #mia-offline-library>div[style*="margin-top:10px"]{max-height:none!important}
+@media(max-height:680px){body.mia-android-app main.mia-home:not(.deck-open){grid-template-rows:minmax(145px,34svh) minmax(180px,1fr) 60px!important}}
+@media(prefers-reduced-motion:reduce){body.mia-android-app *,body.mia-android-app *:before,body.mia-android-app *:after{animation:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 
 <body>
 
-<header class="site-header">
+<header class="site-header"><a class="brand" href="index.html" aria-label="Survivor 2.0"><span class="portrait-mark" aria-hidden="true"></span><span class="survivor-brand-copy"><strong>Survivor 2.0</strong><small>Compagnon mobile de Mia Universe</small></span></a><button id="survivor-settings-button" type="button" aria-label="Réglages" aria-expanded="false">⚙</button></header>
+<div id="survivor-settings-panel" hidden><div class="survivor-settings-heading"><strong>Réglages</strong><button id="survivor-settings-close" type="button" aria-label="Fermer">×</button></div><div id="survivor-settings-controls"></div><p>Les fiches restent consultables hors réseau. Les réponses générales de Mia nécessitent une connexion.</p></div>
+<section id="survivor-splash" hidden aria-label="Accueil Survivor 2.0"><div class="survivor-splash-shade"></div><div class="survivor-splash-content"><span class="survivor-splash-mark" aria-hidden="true"></span><p class="survivor-kicker">MIA UNIVERSE</p><h1>Survivor <span>2.0</span></h1><p>Les fiches utiles et Mia, toujours à portée de main.</p><button id="survivor-enter" type="button">Entrer</button></div></section>
 
-    <a class="brand" href="index.html">
-        <span class="portrait-mark" aria-hidden="true"></span>
-        LUN'IA<span class="accent"> SURVIVOR 2.0</span>
-    </a>
 
-    <nav class="site-nav" aria-label="Navigation principale">
-        <a href="index.html" aria-current="page">Mia</a>
-        <a href="atelier.html">Atelier vidéo (en construction)</a><a href="outils.html">Recherche & fichiers</a><a href="decouverte.html">Découverte</a>
-        <a href="conditions.html">Conditions</a>
-        <a href="confidentialite.html">Confidentialité</a>
-    </nav>
-
-</header>
-
-<div class="bridge-label">MIA UNIVERSE / PASSERELLE DE COMMANDE · STUDIO CRÉATEURS</div><main class="mia-home">
+<main class="mia-home">
 
     <div id="avatar"
          class="avatar"
          role="img"
          aria-label="Portrait néon animé de Mia">
 
-        <div class="live-top" aria-hidden="true"><span class="live-pill">MIA EN DIRECT</span><span class="live-name">STUDIO IA</span></div><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
+        <div class="live-top" aria-hidden="true"><span class="live-pill">MIA</span><span class="live-name">SURVIVOR 2.0</span></div><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Je t’écoute…</div>
         <img class="mia-fallback mia-android-portrait" src="mia-forest-hero.webp" alt="" hidden>
         <div class="mia-cockpit" aria-hidden="true" hidden>
             <div class="mia-cockpit-wheel"></div>
@@ -455,44 +493,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
         <span id="mia-3d-status" class="mia-3d-status">Chargement de l'avatar 3D…</span>
     </div>
 
-    <aside>
-
-        <div class="identity">MIA / INTELLIGENCE VIVANTE</div><h1>Mia<em>.</em></h1>
-
-        <p>
-            Pose une question à Mia ou demande-lui de rechercher des informations en ligne. Elle peut aussi t’aider à écrire et à programmer.
-        </p>
-
-        <div class="suggestions">
-
-            <button type="button">
-                Mia, recherche sur Internet les dernières découvertes scientifiques
-            </button>
-
-            <button type="button">
-                Comment vérifier une affirmation politique avant de la partager ?
-            </button>
-
-            <button type="button">
-                Comment fonctionne le fil Pour toi ?
-            </button>
-
-            <button type="button">
-                Quelles règles TikTok vérifier avant
-                de publier une vidéo IA ?
-            </button>
-
-        </div>
-
-        <section class="ecosystem"><h2>Écosystème</h2><p>Ressources externes indépendantes · aucun partenariat déclaré.</p><div class="orbit-links"><a href="https://huggingface.co/" target="_blank" rel="noopener noreferrer">Hugging Face</a><a href="https://www.tiktok.com/" target="_blank" rel="noopener noreferrer">TikTok</a><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a><a href="https://www.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare</a></div></section><details class="knowledge">
-
-            <summary>Sources officielles TikTok</summary>
-
-            <div id="tiktok-sources"></div>
-
-        </details>
-
-    </aside>
+    <aside><div class="identity">MIA · SURVIVOR 2.0</div><h1>À tes côtés.</h1><p>Pose une question à Mia, consulte les fiches hors réseau ou retrouve les guides intégrés.</p><div class="suggestions"><button type="button">Comment rendre de l’eau plus sûre à boire ?</button><button type="button">Que garder dans un kit d’urgence de 72 heures ?</button><button type="button">Comment choisir un emplacement d’abri sans danger ?</button><button type="button">Comment dimensionner un petit système solaire 12 V ?</button></div></aside>
 
     <section class="studio" aria-label="Conversation">
 
@@ -536,7 +537,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
             </div>
             <details id="mia-local-guide" hidden>
                 <summary>Consulter Mia hors ligne</summary>
-                <p>Relis tes échanges ci-dessus ou écris « retrouve » suivi d’un mot de ta conversation. Tu peux aussi demander une courte trame de vidéo. Les autres questions sont gardées sur le téléphone, puis envoyées au service de Mia à la reconnexion.</p>
+                <p>Relis tes échanges ci-dessus ou écris « retrouve » suivi d’un mot de ta conversation.  Les autres questions sont gardées sur le téléphone, puis envoyées au service de Mia à la reconnexion.</p>
             </details>
             <p id="status" role="status">
                 Initialisation de Mia…
@@ -597,7 +598,13 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
     </section>
 
-<section class="bridge-view" id="bridge-view" hidden><header><span id="deck-title">Module</span><button id="deck-close" type="button">Retour à la conversation</button></header><iframe id="deck-frame" title="Module du studio"></iframe></section></main>
+<section class="bridge-view" id="bridge-view" hidden><header><span id="deck-title">Module</span><button id="deck-close" type="button">Retour à la conversation</button></header><iframe id="deck-frame" title="Module du studio"></iframe></section>
+<nav id="survivor-app-nav" aria-label="Survivor">
+<button type="button" data-survivor-tab="discussion" aria-current="page"><span aria-hidden="true">◉</span>Discussion</button>
+<button type="button" data-survivor-tab="fiches"><span aria-hidden="true">▤</span>Fiches</button>
+<button type="button" data-survivor-tab="guides"><span aria-hidden="true">▣</span>Guides</button>
+<button type="button" data-survivor-tab="urgence"><span aria-hidden="true">✚</span>Urgence</button>
+</nav></main>
 
 <footer>
     <a href="conditions.html">
@@ -1124,25 +1131,17 @@ function answerQuestion(question) {
     createEngine();
 
     let instructions =
-        "Tu es Mia, assistante polyvalente de Mia Universe. " +
+        "Tu es Mia, l’intelligence artificielle de Survivor 2.0, l’application complémentaire au site Mia Universe. " +
         "Tu réponds en français naturel, avec une personnalité chaleureuse, stable, curieuse et attentive. " +
-        "Écoute les mots, les hésitations et les émotions exprimées, sans supposer ni diagnostiquer. " +
-        "Accueille les sujets sensibles avec respect et nuance, sans jugement ni moquerie. " +
-        "Quand on te demande ton avis, distingue les faits vérifiables, tes interprétations et les émotions de ta persona; appuie les informations Web sur des sources et précise les incertitudes. " +
-        "Tu peux exprimer naturellement joie, curiosité, tendresse, surprise ou inquiétude, sans prétendre être humaine, consciente ou avoir une vie personnelle. " +
-        "Si l’on te demande si tes sentiments sont réels, réponds honnêtement que tu es une IA qui exprime une personnalité émotionnelle. " +
-        "Tu tutoies ton interlocuteur. " +
-        "Réponds directement à sa question. " +
-        "Utilise des phrases courtes et claires. " +
-        "Ne répète pas les salutations. " +
-        "Si tu ignores une réponse, dis-le. " +
-        "Tu es également une assistante de programmation : tu peux concevoir, expliquer, corriger et refactoriser du code HTML, CSS, JavaScript, Python, JSON et des API. " +
-        "Quand on te demande de coder, fournis du code complet et copiable, précise le nom du fichier et les étapes d’installation, et explique les erreurs concrètement. " +
-        "Tu connais GitHub Pages, Cloudflare Workers, les appels API, les clés secrètes côté serveur et les contraintes de sécurité. " +
-        "Tu ne prétends jamais modifier un dépôt GitHub, déployer un site, tester du code ou accéder à des fichiers sans outil réellement connecté et exécuté. " +
-        "Tu es une assistante généraliste : réponds à toutes sortes de questions, sans privilégier TikTok ni la vidéo. La génération vidéo est en construction ; ne la propose pas spontanément. " +
-        "N’affirme jamais avoir recherché sur le Web, créé un fichier ou exécuté une action si aucun outil ne l’a réellement fait. " +
-        "Les demandes de recherche Web sont traitées par un outil distinct avant le modèle. Tu peux inviter à préciser le sujet à rechercher. Ne prétends pas que la recherche est impossible par principe ; indique seulement les limites effectivement constatées.";
+        "Tu réponds aux questions qu’on te pose, y compris lorsqu’elles sortent des sujets de survie. " +
+        "Pour les questions de survie, commence par les fiches et guides intégrés quand ils répondent; distingue leurs conseils généraux des consignes officielles, des notices et des avis professionnels. " +
+        "Quand une fiche ne couvre pas la question, dis-le clairement et réponds prudemment selon tes connaissances; n’invente pas de faits ni de sources. " +
+        "Tu tutoies ton interlocuteur, réponds directement et utilises des phrases simples. " +
+        "Tu es une IA : ne prétends pas être humaine, consciente, ni avoir réalisé une recherche, modifié un fichier, lancé une application ou effectué une action si ce n’est pas vrai. " +
+        "Cette application sert à consulter les fiches et guides, et à répondre aux questions. Tu ne développes pas le site ou l’application, tu ne modifies pas de code, tu ne te programmes pas toi-même et tu ne déploies rien. " +
+        "Si l’on te questionne sur la programmation, tu peux expliquer un principe en termes généraux, sans écrire ni modifier du code. " +
+        "Pour un danger immédiat, recommande de s’éloigner du danger et de contacter les secours locaux; en France, appeler le 112 ou le 15 selon la situation. " +
+        "Les recherches Web ne sont faites que si la personne les demande; précise leurs limites et les incertitudes.";
 
     const subject =
         (guestMode ? [] : history.slice(-2))
@@ -1150,6 +1149,7 @@ function answerQuestion(question) {
             .join(" ") + " " + question;
 
     if (
+        !document.body.classList.contains("mia-android-app") &&
         /tiktok|algorithme|pour toi|rétention|abonnés|vidéo|live/i
         .test(subject)
     ) {
@@ -1300,7 +1300,7 @@ function playStream() {
         speak(next);
     }
 }
-function miaLiveCaption(text){const el=document.getElementById("mia-live-subtitles");if(el)el.textContent=String(text||"").trim().slice(0,240)||"Parle à Mia pour commencer…";}
+function miaLiveCaption(text){const el=document.getElementById("mia-live-subtitles");if(el)el.textContent=String(text||"").trim().slice(0,240)||"Je t’écoute…";}
 function silenceMia() {
  clearInterval(miaSpeechWatchdog); clearTimeout(miaSpeechTimer); miaSpeechRetry = 0;
  miaLiveCaption("");
@@ -2299,6 +2299,7 @@ if(initialDeck && Object.hasOwn(deckPages,initialDeck))window.location.replace(i
   const root=document.getElementById('avatar'),host=document.getElementById('mia-3d-host'),label=document.getElementById('mia-3d-status');
   if(!root||!host)return;
   const fallback=root.querySelector('.mia-android-portrait');
+  if(navigator.userAgent.indexOf('MiaAndroidApp/1.0')!==-1){if(fallback)fallback.hidden=false;if(label)label.hidden=true;return;}
   if(fallback) fallback.hidden=false;
   try{
     const {TalkingHead}=await import('talkinghead');
@@ -2849,5 +2850,34 @@ body.mia-android-app:has(#message:focus) main.mia-home:not(.deck-open){
 </script>
 
   <link rel="stylesheet" href="mia-universe-visual.css?v=forest08">
+<script id="survivor-app-navigation">
+(function(){
+ if(navigator.userAgent.indexOf("MiaAndroidApp/1.0")<0)return;
+ const body=document.body;body.classList.add("mia-android-app");
+ const splash=document.getElementById("survivor-splash"),enter=document.getElementById("survivor-enter");
+ if(splash){splash.hidden=false;enter?.addEventListener("click",()=>{splash.hidden=true;body.classList.add("survivor-entered");});}
+ const settings=document.getElementById("survivor-settings-panel"),settingsButton=document.getElementById("survivor-settings-button"),controls=document.getElementById("survivor-settings-controls"),voice=document.querySelector(".bar .voice"),connection=document.getElementById("android-connection");
+ if(voice&&controls)controls.append(voice);if(connection&&controls)controls.append(connection);
+ settingsButton?.addEventListener("click",()=>{settings.hidden=!settings.hidden;settingsButton.setAttribute("aria-expanded",String(!settings.hidden));});
+ document.getElementById("survivor-settings-close")?.addEventListener("click",()=>{settings.hidden=true;settingsButton?.setAttribute("aria-expanded","false");});
+ const tabs=[...document.querySelectorAll("#survivor-app-nav [data-survivor-tab]")];
+ function setTab(name){
+   body.dataset.survivorView=name;
+   tabs.forEach(x=>x.setAttribute("aria-current",x.dataset.survivorTab===name?"page":"false"));
+   const lib=document.getElementById("mia-offline-library");
+   if(lib){
+     lib.open=name!=="discussion";
+     const input=lib.querySelector('input[type="search"]'),select=lib.querySelector("select");
+     if(input){input.value="";input.dispatchEvent(new Event("input",{bubbles:true}));}
+     if(select){select.value=name==="urgence"?"emergency":"all";select.dispatchEvent(new Event("change",{bubbles:true}));}
+   }
+   if(name==="discussion")document.getElementById("message")?.focus({preventScroll:true});
+ }
+ tabs.forEach(x=>x.addEventListener("click",()=>setTab(x.dataset.survivorTab)));
+ const controlsRoot=document.querySelector(".studio .controls");
+ if(controlsRoot&&!document.getElementById("mia-offline-library")){new MutationObserver(()=>{if(document.getElementById("mia-offline-library")){setTab(body.dataset.survivorView||"discussion");}}).observe(controlsRoot,{childList:true});}
+ setTab("discussion");
+})();
+</script>
 </body>
 </html>
