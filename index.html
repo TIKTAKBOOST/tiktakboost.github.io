@@ -2357,7 +2357,8 @@ byId("composer").onsubmit = async event => {
         console.error(error);
         if (catalogEntry) { catalogEntry.state = "À reprendre"; renderVoiceCatalog(); }
         streamQueue = []; silenceMia();
-        stopMicrophone();
+        // Une erreur du service IA est temporaire : garder la session micro active.
+        // L'écoute reprend dans finally après la remise à zéro de busy.
 
         status(
             "Mia n'a pas pu répondre : " +
@@ -2374,6 +2375,7 @@ byId("composer").onsubmit = async event => {
         busy = false;
 
         refresh();
+        scheduleListening();
     }
 };
 
