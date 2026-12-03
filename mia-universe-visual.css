@@ -421,3 +421,36 @@ html,body{background:#050a0d!important}
  .mia-support-bar{top:86px!important;right:8px!important;left:auto!important;transform:none!important}
  main.mia-home:not(.deck-open)>#avatar::after{content:none!important;display:none!important}
 }
+
+
+/* Mobile : laisser Mia visible derrière la conversation. */
+@media(max-width:760px){
+ main.mia-home:not(.deck-open)>.studio{
+   height:min(38dvh,320px)!important;max-height:40dvh!important;
+   background:linear-gradient(145deg,rgba(247,244,255,.34),rgba(233,233,255,.28))!important;
+   border-color:rgba(230,217,255,.62)!important;
+   box-shadow:0 0 22px rgba(189,130,255,.45),0 10px 28px rgba(0,0,0,.42)!important;
+   backdrop-filter:blur(4px)!important;-webkit-backdrop-filter:blur(4px)!important;
+ }
+ main.mia-home:not(.deck-open)>.studio .bar,
+ main.mia-home:not(.deck-open)>.studio #conversation,
+ main.mia-home:not(.deck-open)>.studio .controls{
+   background:transparent!important;
+ }
+ #welcome{background:transparent!important}
+ #welcome p{
+   background:rgba(255,255,255,.52)!important;
+   border-color:rgba(255,255,255,.72)!important;
+   backdrop-filter:blur(2px)!important;-webkit-backdrop-filter:blur(2px)!important;
+ }
+ .mia-home .bubble{
+   background:rgba(255,255,255,.58)!important;
+   border-color:rgba(229,219,255,.72)!important;
+   backdrop-filter:blur(2px)!important;-webkit-backdrop-filter:blur(2px)!important;
+ }
+ main.mia-home:not(.deck-open)>.studio .controls{
+   border-top-color:rgba(255,255,255,.35)!important;
+ }
+ .mia-home #status{color:#26233a!important;text-shadow:0 1px 5px rgba(255,255,255,.62)}
+ .mia-home #message{background:rgba(255,255,255,.72)!important}
+}
