@@ -1,0 +1,77 @@
+/* French Piper Siwis medium. Text stays in this worker; network requests download static models only. */
+import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.mjs";
+import {createPiperPhonemize} from "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-o91UDS6e.js";
+
+const voiceBase = "https://huggingface.co/rhasspy/piper-voices/resolve/9642c3d66c983be64ac78d7c95eaa30aee17f638/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx";
+const piperBase = "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize";
+ort.env.wasm.numThreads = 1;
+ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+const cacheName = "mia-piper-siwis-9642c3d";
+async function getAsset(url, cacheModel = false) {
+    let cache;
+    if (cacheModel) {
+        try {
+            cache = await caches.open(cacheName);
+            const hit = await cache.match(url);
+            if (hit) return await hit.arrayBuffer();
+        } catch {cache = undefined;}
+    }
+    const response = await fetch(url, {credentials: "omit", referrerPolicy: "no-referrer"});
+    if (!response.ok) throw new Error("Ressource vocale indisponible : " + response.status);
+    const bytes = await response.arrayBuffer();
+    if (cache) {
+        // Best effort: private browsing and low-storage phones can still play.
+        try { await cache.put(url, new Response(bytes)); } catch {}
+    }
+    return bytes;
+}
+let pendingModel;
+async function loadModel() {
+    if (!pendingModel) {
+        pendingModel = Promise.all([getAsset(voiceBase, true), getAsset(voiceBase + ".json"),
+            getAsset(piperBase + ".wasm"), getAsset(piperBase + ".data")])
+            .then(async ([model, config, wasmBinary, data]) => ({
+                session: await ort.InferenceSession.create(model, { executionProviders: ["wasm"] }),
+                config: JSON.parse(new TextDecoder().decode(config)),
+                wasmBinary,
+                data
+            })).catch(error => { pendingModel = undefined; throw error; });
+    }
+    return pendingModel;
+}
+async function phonemize(text, model) {
+    let result;
+    const module = await createPiperPhonemize({
+        wasmBinary: model.wasmBinary,
+        noInitialRun: true,
+        getPreloadedPackage: () => model.data,
+        print: line => { result = JSON.parse(line).phoneme_ids; },
+        printErr: () => {},
+        locateFile: filename => filename.endsWith(".wasm") ? piperBase + ".wasm" : piperBase + ".data"
+    });
+    module.callMain(["-l", model.config.espeak.voice, "--input", JSON.stringify([{text}]), "--espeak_data", "/espeak-ng-data"]);
+    if (!Array.isArray(result) || !result.length) throw new Error("Prononciation indisponible");
+    return BigInt64Array.from(result, value => BigInt(value));
+}
+let queue = Promise.resolve();
+self.addEventListener("message", event => {
+    const {id, text} = event.data || {};
+    if (!Number.isSafeInteger(id) || typeof text !== "string" || !text.trim() || text.length > 300) return;
+    queue = queue.then(async () => {
+        try {
+            const model = await loadModel();
+            const ids = await phonemize(text, model);
+            const inputs = {
+                input: new ort.Tensor("int64", ids, [1, ids.length]),
+                input_lengths: new ort.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
+                scales: new ort.Tensor("float32", Float32Array.of(0.55, 1.04, 0.65), [3])
+            };
+            const outputs = await model.session.run(inputs);
+            const audio = new Float32Array(outputs.output.data);
+            if (!audio.length) throw new Error("Piste vocale vide");
+            self.postMessage({id, audio, sampleRate: model.config.audio.sample_rate}, [audio.buffer]);
+        } catch (error) {
+            self.postMessage({id, error: String(error?.message || "Synthèse indisponible")});
+        }
+    });
+});
