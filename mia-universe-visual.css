@@ -454,3 +454,28 @@ html,body{background:#050a0d!important}
  .mia-home #status{color:#26233a!important;text-shadow:0 1px 5px rgba(255,255,255,.62)}
  .mia-home #message{background:rgba(255,255,255,.72)!important}
 }
+
+
+/* Le panneau laisse voir le décor; les textes gardent un contraste fort. */
+@media(max-width:760px){
+ #welcome p{
+   color:#151326!important;background:rgba(255,255,255,.94)!important;
+   border:1px solid rgba(255,255,255,.96)!important;
+   backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ .mia-home .bubble{
+   color:#151326!important;background:rgba(255,255,255,.94)!important;
+   border:1px solid rgba(220,210,255,.98)!important;
+   box-shadow:0 3px 12px rgba(8,10,24,.22)!important;
+   backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ .mia-home .bubble strong{color:#fff!important}
+ .mia-home #status{
+   color:#181529!important;background:rgba(255,255,255,.88)!important;
+   padding:3px 6px!important;border-radius:8px!important;text-shadow:none!important;
+ }
+ .mia-home #message{
+   color:#151326!important;background:rgba(255,255,255,.96)!important;
+   border-color:#d6c9f7!important;
+ }
+}
