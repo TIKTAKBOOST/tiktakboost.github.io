@@ -442,7 +442,28 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 </header>
 
 <div class="mia-support-bar"><a href="https://www.paypal.me/MarcMaureau960" target="_blank" rel="noopener noreferrer">Soutenir Mia Universe · Faire un don</a></div><style>.mia-support-bar{position:fixed;z-index:100;top:76px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}.mia-support-bar a{display:inline-block;pointer-events:auto;background:#e6b9b1;color:#291c24;border-radius:999px;padding:10px 20px;font-weight:750;text-decoration:none;box-shadow:0 5px 20px #0008;white-space:nowrap}@media(max-width:760px){.mia-support-bar{top:56px}.mia-support-bar a{font-size:12px;padding:7px 12px}}</style>
-<div class="bridge-label">MIA UNIVERSE / PASSERELLE DE COMMANDE · STUDIO CRÉATEURS</div><main class="mia-home">
+<div class="bridge-label">MIA UNIVERSE / PASSERELLE DE COMMANDE · STUDIO CRÉATEURS</div><section id="mia-barge-choice" role="dialog" aria-labelledby="mia-barge-title" hidden>
+ <p id="mia-barge-title">Mia est en pause. Quelle réponse veux-tu d’abord ?</p>
+ <label for="mia-barge-question">Nouvelle question</label>
+ <textarea id="mia-barge-question" rows="2" maxlength="4000"></textarea>
+ <div class="mia-barge-actions">
+  <button id="mia-barge-continue" type="button">Continuer la réponse</button>
+  <button id="mia-barge-switch" type="button">Répondre à la nouvelle question</button>
+  <button id="mia-barge-abandon" type="button">Abandonner la nouvelle question</button>
+ </div>
+</section>
+<style>
+#mia-barge-choice[hidden],#mia-question-catalog[hidden]{display:none!important}
+#mia-barge-choice{position:fixed;z-index:10100;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(540px,calc(100vw - 20px));max-height:70svh;overflow:auto;background:#171231;color:#fff;border:1px solid #d3bafd;border-radius:16px;padding:12px;box-shadow:0 8px 28px #080318b0}
+#mia-barge-choice p,#mia-barge-choice label{color:#fff;margin:0 0 6px;font-size:.95rem;font-weight:650}
+#mia-barge-question{margin:3px 0 8px;min-height:3rem}
+.mia-barge-actions{display:flex;gap:6px;flex-wrap:wrap}
+#mia-barge-choice button,#mia-question-catalog button{min-height:36px}
+#mia-question-catalog{padding:3px 8px;font-size:.78rem;overflow:auto;max-height:13rem}
+#mia-question-list{margin:.35rem 0;padding-left:1.3rem}
+#mia-question-list li button{margin-left:.4rem;padding:.2rem .45rem}
+</style>
+<main class="mia-home">
 
     <div id="avatar"
          class="avatar"
@@ -520,7 +541,8 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 
         </div>
 
-        <div id="conversation"
+        <details id="mia-question-catalog" hidden><summary>Questions de cet échange</summary><ol id="mia-question-list"></ol></details>
+<div id="conversation"
              role="log"
              aria-label="Messages"
              aria-live="polite">
@@ -1339,7 +1361,26 @@ function stopLocalMiaVoice() {
     voiceMeter?.disconnect();
     voiceMeter = undefined;
 }
+function playMiaBuffer(utterance, buffer, offset = 0) {
+    voiceMeter = voiceContext.createAnalyser();
+    sampleBuffer = new Uint8Array(voiceMeter.fftSize);
+    const source = voiceContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(voiceMeter);
+    voiceMeter.connect(voiceContext.destination);
+    localVoiceSource = source;
+    source.onended = () => { stopLocalMiaVoice(); utterance.onend(); };
+    utterance.miaAudioStarted = voiceContext.currentTime - offset;
+    source.start(0, offset);
+    utterance.onstart();
+}
 function playLocalMiaVoice(utterance, fallback) {
+    const cached = resumedAudio;
+    resumedAudio = null;
+    if (cached?.text === utterance.text) {
+        try { playMiaBuffer(utterance, cached.buffer, cached.offset); return; }
+        catch { stopLocalMiaVoice(); }
+    }
     const id = ++localVoiceId;
     function fail() {
         if (currentUtterance !== utterance) return;
@@ -1365,23 +1406,317 @@ function playLocalMiaVoice(utterance, fallback) {
             try {
                 const buffer = voiceContext.createBuffer(1, message.audio.length, message.sampleRate);
                 buffer.copyToChannel(message.audio, 0);
-                voiceMeter = voiceContext.createAnalyser();
-                sampleBuffer = new Uint8Array(voiceMeter.fftSize);
-                const source = voiceContext.createBufferSource();
-                source.buffer = buffer;
-                source.connect(voiceMeter);
-                voiceMeter.connect(voiceContext.destination);
-                localVoiceSource = source;
-                source.onended = () => { stopLocalMiaVoice(); utterance.onend(); };
-                source.start();
-                utterance.onstart();
+                playMiaBuffer(utterance, buffer);
             } catch { fail(); }
         }};
         status("Mia prépare sa voix française…");
         localVoiceWorker.postMessage({id, text:utterance.text});
     } catch { fail(); }
 }
-function silenceMia() {
+let browserBarge = null;
+let voiceChoice = null;
+let spokenReply = null;
+let resumedAudio = null;
+let incomingCatalogEntry = null;
+let voiceDrainScheduled = false;
+const voiceCatalog = [];
+const voiceBacklog = [];
+const browserDialogue = !/Mia(?:AndroidApp|NativeVoice|LiveVoice)\//.test(navigator.userAgent);
+
+function renderVoiceCatalog() {
+    if (!browserDialogue) return;
+    const catalog = byId("mia-question-catalog");
+    const list = byId("mia-question-list");
+    catalog.hidden = !voiceCatalog.length;
+    list.replaceChildren(...voiceCatalog.map(entry => {
+        const li = document.createElement("li");
+        const span = document.createElement("span");
+        span.textContent = entry.text + " · " + entry.state;
+        li.append(span);
+        if (entry.state === "En attente" || entry.state === "Brouillon") {
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.textContent = "Abandonner";
+            cancel.onclick = () => {
+                entry.state = "Abandonnée";
+                for (let i = voiceBacklog.length - 1; i >= 0; i--) {
+                    if (voiceBacklog[i].entry === entry) voiceBacklog.splice(i, 1);
+                }
+                if (voiceChoice?.entry === entry) {
+                    byId("mia-barge-question").value = "";
+                    selectVoiceChoice("continue");
+                }
+                renderVoiceCatalog();
+            };
+            li.append(cancel);
+        }
+        return li;
+    }));
+}
+function createCatalogEntry(text, state) {
+    const entry = {text, state};
+    voiceCatalog.push(entry);
+    renderVoiceCatalog();
+    return entry;
+}
+function playHeldReply(held) {
+    spokenReply = held.original;
+    spokenReply.state = "Réponse en cours";
+    resumedAudio = held.audio;
+    streamQueue = [held.fragment, ...held.queue].filter(Boolean);
+    renderVoiceCatalog();
+    if (streamQueue.length && byId("voice").checked) playStream();
+    else { resumedAudio = null; finishCatalogReply(); }
+}
+function submitCatalogQuestion(entry) {
+    if (!entry || entry.state === "Abandonnée") return false;
+    incomingCatalogEntry = entry;
+    const input = byId("message");
+    const previousDraft = input.value;
+    input.value = entry.text;
+    byId("composer").requestSubmit();
+    if (!input.value && previousDraft && previousDraft !== entry.text) input.value = previousDraft;
+    return true;
+}
+function finishCatalogReply() {
+    if (!browserDialogue) return false;
+    if (spokenReply) {
+        spokenReply.state = "Répondue";
+        spokenReply = null;
+        renderVoiceCatalog();
+    }
+    if (voiceChoice || busy || currentUtterance || recognition || streamQueue.length || !voiceBacklog.length) return false;
+    if (!voiceDrainScheduled) {
+        voiceDrainScheduled = true;
+        setTimeout(() => {
+            voiceDrainScheduled = false;
+            if (voiceChoice || busy || currentUtterance || recognition || streamQueue.length) return;
+            while (voiceBacklog.length) {
+                const job = voiceBacklog.shift();
+                if (job.entry.state === "Abandonnée") continue;
+                if (job.hold) playHeldReply(job.hold);
+                else submitCatalogQuestion(job.entry);
+                return;
+            }
+            scheduleListening();
+        }, 0);
+    }
+    return true;
+}
+function cancelVoiceSession() {
+    closeBargeRecognition();
+    spokenReply = resumedAudio = incomingCatalogEntry = voiceChoice = null;
+    voiceCatalog.length = voiceBacklog.length = 0;
+    byId("mia-barge-choice").hidden = true;
+    byId("mia-barge-question").value = "";
+    renderVoiceCatalog();
+}
+
+function bargeWord(word) {
+    return normalizeCommand(word).replace(/[^a-z0-9]/g, "");
+}
+
+function unmixBargeEcho(input, ownText) {
+    const pieces = input.trim().split(/\s+/);
+    const heard = pieces.map(bargeWord);
+    const own = ownText.trim().split(/\s+/).map(bargeWord).filter(Boolean);
+    let matchingPrefix = 0;
+    for (let i = 0; i < own.length; i++) {
+        let n = 0;
+        while (n < heard.length && own[i + n] === heard[n]) n++;
+        matchingPrefix = Math.max(matchingPrefix, n);
+    }
+    if (matchingPrefix === heard.length) return "";
+    return pieces.slice(matchingPrefix >= 2 ? matchingPrefix : 0).join(" ");
+}
+
+function offerVoiceChoice(announce = true) {
+    if (!voiceChoice) return;
+    voiceChoice.ready = true;
+    if (!voiceChoice.entry) voiceChoice.entry = createCatalogEntry(voiceChoice.next, voiceChoice.final ? "En attente" : "Brouillon");
+    const box = byId("mia-barge-choice");
+    byId("mia-barge-question").value = voiceChoice.next;
+    box.hidden = false;
+    status("Mia est en pause. Choisis la réponse à écouter.");
+    if (announce && byId("voice").checked) {
+        speak("Veux-tu que je réponde d’abord à ta nouvelle question ? Dis oui pour la nouvelle, ou non pour continuer.");
+    }
+}
+
+function closeBargeRecognition({offer = false, announce = false} = {}) {
+    const state = browserBarge;
+    if (!state) return;
+    browserBarge = null;
+    clearTimeout(state.pause);
+    clearTimeout(state.watchdog);
+    state.rec.onresult = state.rec.onend = state.rec.onerror = state.rec.onspeechend = state.rec.onspeechstart = null;
+    try { state.rec.abort(); } catch {}
+    if (offer && voiceChoice && !voiceChoice.ready) offerVoiceChoice(announce);
+}
+
+function selectVoiceChoice(action) {
+    const held = voiceChoice;
+    if (!held?.ready) return;
+    const next = byId("mia-barge-question").value.trim().slice(0, 4000);
+    if (action === "switch" && !next) {
+        status("Écris ta nouvelle question avant de l’envoyer.");
+        return;
+    }
+    voiceChoice = null;
+    byId("mia-barge-choice").hidden = true;
+    byId("mia-barge-question").value = "";
+    if (recognition) {
+        const old = recognition;
+        recognition = null;
+        old.onend = old.onresult = old.onerror = null;
+        try { old.abort(); } catch {}
+    }
+    listening = false;
+    refresh();
+    silenceMia();
+    streamQueue = [];
+    voiceInterrupted = false;
+    const nextEntry = held.entry;
+    if (next && nextEntry && nextEntry.state !== "Abandonnée") nextEntry.text = next;
+    if (action === "switch") {
+        held.original.state = "En attente";
+        voiceBacklog.unshift({entry: held.original, hold: held});
+        spokenReply = null;
+        resumedAudio = null;
+        nextEntry.state = "Réponse en cours";
+        renderVoiceCatalog();
+        submitCatalogQuestion(nextEntry);
+        return;
+    }
+    if (next && nextEntry?.state !== "Abandonnée") {
+        if (held.final || next !== held.next.trim()) {
+            nextEntry.state = "En attente";
+            voiceBacklog.push({entry: nextEntry});
+            byId("message").value = "";
+        } else {
+            nextEntry.state = "Brouillon";
+            byId("message").value = next;
+        }
+    }
+    playHeldReply(held);
+}
+byId("mia-barge-continue").onclick = () => selectVoiceChoice("continue");
+byId("mia-barge-switch").onclick = () => selectVoiceChoice("switch");
+byId("mia-barge-abandon").onclick = () => {
+    if (!voiceChoice?.ready) return;
+    voiceChoice.entry.state = "Abandonnée";
+    byId("mia-barge-question").value = "";
+    selectVoiceChoice("continue");
+};
+function handleSpokenChoice(text) {
+    if (!voiceChoice?.ready) return false;
+    const phrase = text.split(/\s+/).map(bargeWord).filter(Boolean).join(" ");
+    if (/^(mia )?(non|continue|continue ta reponse|continue la reponse|reprends ta reponse)$/.test(phrase)) {
+        selectVoiceChoice("continue");
+    } else if (/^(mia )?(oui|nouvelle question|change de question|reponds a ma nouvelle question)$/.test(phrase) && voiceChoice.final) {
+        selectVoiceChoice("switch");
+    } else {
+        status(voiceChoice.final ? "Dis oui pour la nouvelle question, ou non pour continuer." : "Vérifie la nouvelle question affichée avant de choisir.");
+        scheduleListening();
+    }
+    return true;
+}
+
+function startBargeRecognition(utterance) {
+    if (!browserDialogue || !session || document.hidden || !SpeechRecognition ||
+        !spokenReply || voiceChoice || browserBarge || recognition || utterance.text === greetingText) return;
+
+    let rec;
+    try { rec = new SpeechRecognition(); } catch { return; }
+    const state = {rec, own: utterance.text, last: "", pause: null, watchdog: null, stopping: false};
+    browserBarge = state;
+    rec.lang = "fr-FR";
+    rec.continuous = true;
+    rec.interimResults = true;
+
+    function settleSoon(ms = 1000) {
+        clearTimeout(state.pause);
+        if (!voiceChoice || state.stopping) return;
+        state.pause = setTimeout(() => {
+            if (browserBarge !== state || state.stopping) return;
+            state.stopping = true;
+            state.watchdog = setTimeout(() => {
+                if (browserBarge === state) closeBargeRecognition({offer: true, announce: true});
+            }, 900);
+            try { rec.stop(); } catch { closeBargeRecognition({offer: true, announce: true}); }
+        }, ms);
+    }
+
+    rec.onspeechstart = () => { if (!state.stopping) clearTimeout(state.pause); };
+    rec.onspeechend = () => settleSoon(350);
+    rec.onend = () => {
+        if (browserBarge === state) closeBargeRecognition({offer: Boolean(voiceChoice), announce: true});
+    };
+    rec.onerror = event => {
+        if (browserBarge !== state) return;
+        const denied = /^(not-allowed|service-not-allowed|audio-capture)$/.test(event.error);
+        if (denied) {
+            stopMicrophone(); // Do not reopen the mic after an explicit denial.
+            return;
+        }
+        closeBargeRecognition({offer: Boolean(voiceChoice), announce: true});
+    };
+    rec.onresult = event => {
+        if (browserBarge !== state || !session || (!voiceChoice && currentUtterance !== utterance)) return;
+        const results = Array.from(event.results);
+        const selected = results.map(row => ({
+            text: unmixBargeEcho(row[0].transcript, state.own),
+            final: row.isFinal
+        })).filter(row => row.text);
+        const candidate = selected.map(row => row.text).join(" ").slice(0, 4000);
+        if (!candidate) return;
+        const final = selected.every(row => row.final);
+        const keys = candidate.split(/\s+/).map(bargeWord).filter(Boolean);
+        const phrase = keys.join(" ");
+        const ownKeys = new Set(state.own.split(/\s+/).map(bargeWord));
+        const novel = new Set(keys.filter(word => word.length >= 3 && !ownKeys.has(word) && word !== "mia"));
+        const stop = /^(mia )?(stop|silence|tais toi|arrete|arrete de parler|attends)$/.test(phrase);
+        const addressed = keys[0] === "mia";
+        if (!voiceChoice && final && stop) {
+            streamQueue = [];
+            voiceInterrupted = true;
+            silenceMia();
+            status("Mia s’est arrêtée. Je t’écoute.");
+            scheduleListening();
+            return;
+        }
+        if (!voiceChoice) {
+            const sufficientlyDistinct = novel.size >= 2 && novel.size / new Set(keys).size >= 0.42;
+            const credibleFinal = final && (sufficientlyDistinct || (addressed && novel.size >= 1));
+            const sharedInterim = state.last && (phrase === state.last ||
+                phrase.startsWith(state.last + " ") || state.last.startsWith(phrase + " "));
+            const credibleInterim = !final && sufficientlyDistinct && Boolean(sharedInterim);
+            state.last = phrase;
+            if (!credibleFinal && !credibleInterim) return;
+
+            const buffer = localVoiceSource?.buffer;
+            const offset = buffer && voiceContext ?
+                Math.max(0, Math.min(buffer.duration - 0.05, voiceContext.currentTime - utterance.miaAudioStarted - 0.16)) : 0;
+            const audio = buffer ? {text: utterance.text, buffer, offset} : null;
+            const fragment = buffer ? utterance.text : utterance.text.slice(utterance.miaIndex || 0).trim();
+            voiceChoice = {original: spokenReply, fragment, queue: [...streamQueue], audio, next: candidate, final, ready: false};
+            spokenReply.state = "En pause";
+            renderVoiceCatalog();
+            streamQueue = [];
+            voiceInterrupted = true;
+            silenceMia(true);
+            status("Mia se met en pause pour écouter ta nouvelle question…");
+        } else {
+            voiceChoice.next = candidate;
+            voiceChoice.final = final;
+        }
+        settleSoon(final ? 650 : 1200);
+    };
+    try { rec.start(); } catch { closeBargeRecognition(); }
+}
+
+function silenceMia(keepBarge = false) {
+    if (!keepBarge) closeBargeRecognition();
  clearInterval(miaSpeechWatchdog); clearTimeout(miaSpeechTimer); miaSpeechRetry = 0;
  miaLiveCaption("");
 
@@ -1459,7 +1794,6 @@ function speak(content) {
     utterance.miaIndex = 0;
 
     utterance.onstart = () => {
-        // Never start recognition while Mia is speaking.
         if (currentUtterance !== utterance) return;
         miaLiveCaption(utterance.text);
 
@@ -1473,7 +1807,7 @@ function speak(content) {
         animateLips(utterance);
 
         status("Mia te parle…");
-        // Recognition resumes only after the final spoken segment.
+        startBargeRecognition(utterance);
     };
 
     utterance.onboundary = event => {
@@ -1486,9 +1820,9 @@ function speak(content) {
     };
 
     utterance.onend = () => {
-        lastSpokenAt = performance.now();
-
         if (currentUtterance !== utterance) return;
+        closeBargeRecognition();
+        lastSpokenAt = performance.now();
 
         clearInterval(miaSpeechWatchdog);
         currentUtterance = null;
@@ -1497,12 +1831,14 @@ function speak(content) {
         byId("avatar").classList.remove("speaking");
         resetLips();
         if (streamQueue.length && !voiceInterrupted) { miaSpeechTimer = setTimeout(playStream, 100); return; }
+        if (!voiceChoice && finishCatalogReply()) return;
         reportAvailability();
         if (!busy) scheduleListening();
     };
 
     function recover(error) {
         if (currentUtterance !== utterance) return;
+        closeBargeRecognition();
         clearInterval(miaSpeechWatchdog);
         clearTimeout(miaSpeechTimer);
         miaLiveCaption("");
@@ -1572,6 +1908,7 @@ function speak(content) {
 function stopMicrophone() {
 
     session = false;
+    closeBargeRecognition({offer: true});
 
     clearTimeout(listenTimer);
 
@@ -1601,7 +1938,7 @@ function stopMicrophone() {
 
 function scheduleListening() {
     clearTimeout(listenTimer);
-    if (!session || busy || currentUtterance || streamQueue.length) return;
+    if (!session || busy || currentUtterance || streamQueue.length || (voiceChoice && !voiceChoice.ready)) return;
     const delay = Math.max(RESTART_DELAY, 1200, 1200 - (performance.now() - lastSpokenAt));
     listenTimer = setTimeout(startListening, delay);
 }
@@ -1668,7 +2005,7 @@ function handleVoiceCommand(text) {
 
 function startListening() {
 
-    if (!session || busy || recognition || currentUtterance || streamQueue.length || !SpeechRecognition) return;
+    if (!session || busy || recognition || currentUtterance || streamQueue.length || !SpeechRecognition || (voiceChoice && !voiceChoice.ready)) return;
     if (performance.now() - lastSpokenAt < 1200 ||
         (!nativeVoice && Boolean(globalThis.speechSynthesis?.speaking))) {
         scheduleListening();
@@ -1703,6 +2040,7 @@ function startListening() {
         if (!session) return;
         if (currentUtterance || !transcript.trim()) { scheduleListening(); return; }
         const question = finalTranscript.trim().slice(0, 4000);
+        if (voiceChoice?.ready) { handleSpokenChoice(question === transcript.trim().slice(0, 4000) ? question : ""); return; }
         if (!question || question !== transcript.trim().slice(0, 4000)) {
             status("Transcription à confirmer. Vérifie le texte, puis appuie sur Envoyer.");
             return;
@@ -1790,8 +2128,7 @@ function startListening() {
                 .map(result => result[0].transcript).join(" ").trim();
         }
 
-        byId("message").value =
-            transcript.slice(0, 4000);
+        if (!voiceChoice) byId("message").value = transcript.slice(0, 4000);
         status("Mia a entendu : " + transcript.slice(0, 90));
 
         endAfterPause();
@@ -1929,7 +2266,7 @@ byId("composer").onsubmit = async event => {
 
     const question = input.value.trim();
 
-    if (!question || busy || listening) return;
+    if (!question || busy || listening || voiceChoice) return;
     if (liveVoice && (!networkAllowed || !navigator.onLine)) {
         input.value = "";
         if (handleVoiceCommand(question)) return;
@@ -1963,6 +2300,14 @@ byId("composer").onsubmit = async event => {
     }
 
     busy = true;
+    const catalogEntry = browserDialogue ? (incomingCatalogEntry ||
+        voiceCatalog.find(entry => entry.state === "Brouillon" && entry.text === question) ||
+        createCatalogEntry(question, "Réponse en cours")) : null;
+    incomingCatalogEntry = null;
+    if (catalogEntry) {
+        catalogEntry.state = "Réponse en cours";
+        renderVoiceCatalog();
+    }
 
     const version = turnVersion;
 
@@ -1988,6 +2333,7 @@ byId("composer").onsubmit = async event => {
 
         if (version !== turnVersion) return;
 
+        if (catalogEntry) spokenReply = catalogEntry;
         if (liveVoice) miaLiveCaption(answer);
         if (preview) { preview.lastChild.textContent = answer; preview = null; } else addMessage("assistant", answer);
 
@@ -1997,18 +2343,19 @@ byId("composer").onsubmit = async event => {
 
         if (byId("voice").checked) {
 
-            if (!voiceInterrupted) { const rest = spoken ? (answer.startsWith(spoken.trim()) ? answer.slice(spoken.trim().length).trim() : "") : answer; if(rest) streamQueue.push(rest); playStream(); if (!currentUtterance) scheduleListening(); } else scheduleListening();
+            if (!voiceInterrupted) { const rest = spoken ? (answer.startsWith(spoken.trim()) ? answer.slice(spoken.trim().length).trim() : "") : answer; if(rest) streamQueue.push(rest); playStream(); if (!currentUtterance && !finishCatalogReply()) scheduleListening(); } else if (!finishCatalogReply()) scheduleListening();
 
         } else {
 
             reportAvailability();
 
-            scheduleListening();
+            if (!finishCatalogReply()) scheduleListening();
         }
 
     } catch (error) {
 
         console.error(error);
+        if (catalogEntry) { catalogEntry.state = "À reprendre"; renderVoiceCatalog(); }
         streamQueue = []; silenceMia();
         stopMicrophone();
 
@@ -2116,6 +2463,7 @@ byId("reset").onclick = () => {
 
     turnVersion++;
 
+    cancelVoiceSession();
     stopMicrophone();
 
     silenceMia();
