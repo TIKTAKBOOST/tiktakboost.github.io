@@ -3311,24 +3311,73 @@ main.mia-home.chat-hidden:not(.deck-open) #avatar:not(.mia-3d-active) .mia-fallb
 </style>
 <script id="mia-collapsible-conversation-script">
 (()=>{
+  const androidApp=navigator.userAgent.includes("MiaAndroidApp/1.0");
   const main=document.querySelector("main.mia-home");
   const panel=document.getElementById("mia-conversation-panel");
   const toggle=document.getElementById("chat-toggle");
   if(!main||!panel||!toggle)return;
   function setChatHidden(hidden){
     main.classList.toggle("chat-hidden",hidden);
-    const label=hidden?"Ouvrir la conversation":"Masquer la conversation";
+    const label=androidApp?(hidden?"Ouvrir l’écriture":"Fermer la conversation"):(hidden?"Ouvrir la conversation":"Masquer la conversation");
     toggle.setAttribute("aria-expanded",String(!hidden));
     toggle.setAttribute("aria-label",label);
     toggle.setAttribute("title",label);
-    toggle.querySelector(".chat-toggle-icon").textContent=hidden?"☰":"×";
+    toggle.querySelector(".chat-toggle-icon").textContent=androidApp?(hidden?"Écrire":"Fermer"):(hidden?"☰":"×");
     toggle.querySelector(".sr-only").textContent=label;
     if(hidden&&panel.contains(document.activeElement))toggle.focus();
   }
-  setChatHidden(document.documentElement.classList.contains("mia-web-first-view"));
+  setChatHidden(document.documentElement.classList.contains("mia-web-first-view")||androidApp);
   main.dataset.miaChatReady = "true";
   toggle.addEventListener("click",()=>setChatHidden(!main.classList.contains("chat-hidden")));
 })();
 </script>
+<style id="mia-android-easy-interface">
+/* Application : Mia reste en plein écran ; l’écriture s’ouvre en volet clair et compact. */
+body.mia-android-app .site-header{height:48px!important;min-height:48px!important;flex:0 0 48px!important;padding:4px 12px!important}
+body.mia-android-app .site-header .brand{font-size:15px!important;letter-spacing:.1em!important}
+body.mia-android-app .site-nav,body.mia-android-app .mia-support-bar,body.mia-android-app>footer{display:none!important}
+body.mia-android-app main.mia-home:not(.deck-open){
+ position:relative!important;display:block!important;width:100%!important;max-width:none!important;
+ height:calc(100dvh - 48px)!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:0!important;overflow:hidden!important
+}
+body.mia-android-app main.mia-home:not(.deck-open)>#avatar{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ min-height:0!important;max-height:none!important;border:0!important;border-radius:0!important
+}
+body.mia-android-app main.mia-home:not(.deck-open)>.studio{
+ position:fixed!important;z-index:10000!important;top:56px!important;right:52px!important;
+ bottom:max(10px,env(safe-area-inset-bottom))!important;left:auto!important;
+ display:flex!important;flex-direction:column!important;width:min(440px,calc(100vw - 62px))!important;
+ height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;
+ padding:10px!important;overflow:hidden!important;border:1px solid #7188b9!important;
+ border-radius:18px!important;background:#10172df5!important;
+ box-shadow:0 14px 40px #000b!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
+}
+body.mia-android-app main.mia-home.chat-hidden:not(.deck-open)>.studio{display:none!important}
+body.mia-android-app .mia-home .studio>.bar{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:flex-end!important;padding:0 0 8px!important}
+body.mia-android-app .mia-home .studio #reset{display:none!important}
+body.mia-android-app .mia-home .studio #conversation{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow:auto!important;padding:8px!important}
+body.mia-android-app .mia-home .studio>.controls{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;gap:6px!important;max-height:46%!important;overflow:auto!important;padding:4px 0 0!important}
+body.mia-android-app .mia-home .studio #status{margin:0!important;font-size:12px!important}
+body.mia-android-app .mia-home .studio #composer{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important;align-items:end!important}
+body.mia-android-app .mia-home .studio textarea{min-height:48px!important;max-height:96px!important;padding:12px!important;font-size:16px!important;resize:vertical!important}
+body.mia-android-app .mia-home .studio #send{min-width:64px!important;min-height:48px!important;padding:10px 12px!important}
+body.mia-android-app .mia-home .studio .privacy-note{display:none!important}
+body.mia-android-app main.mia-home #chat-toggle{
+ position:fixed!important;z-index:10001!important;top:50%!important;right:0!important;bottom:auto!important;
+ transform:translateY(-50%)!important;width:44px!important;min-height:88px!important;padding:9px 6px!important;
+ display:grid!important;place-items:center!important;border:1px solid #aeb8ff!important;border-right:0!important;
+ border-radius:16px 0 0 16px!important;background:linear-gradient(180deg,#7665dd,#334c78)!important;
+ color:#fff!important;font-size:13px!important;font-weight:700!important;box-shadow:0 5px 20px #0009!important;
+ writing-mode:vertical-rl!important;letter-spacing:.04em!important
+}
+body.mia-android-app main.mia-home #chat-toggle .chat-toggle-icon{writing-mode:vertical-rl!important}
+@media(max-height:460px){
+ body.mia-android-app main.mia-home:not(.deck-open){height:calc(100dvh - 42px)!important}
+ body.mia-android-app .site-header{height:42px!important;min-height:42px!important;flex-basis:42px!important}
+ body.mia-android-app main.mia-home:not(.deck-open)>.studio{top:48px!important}
+}
+</style>
 </body>
 </html>
