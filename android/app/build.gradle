@@ -18,6 +18,7 @@ def bundledSiteDir = layout.buildDirectory.dir('generated/mia-site')
 def bundledSite = tasks.register('bundleMiaSite', Sync) {
     from(rootProject.layout.projectDirectory.dir('..')) {
         include '*.html', '*.css', '*.js', '*.webp'
+        include 'moteur.js'
         exclude 'test-*.html', 'laboratoire-*.html'
     }
     from(layout.projectDirectory.dir('src/main/assets')) {
