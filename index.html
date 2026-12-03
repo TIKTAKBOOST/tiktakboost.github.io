@@ -1530,17 +1530,14 @@ function unmixBargeEcho(input, ownText) {
     return pieces.slice(matchingPrefix >= 2 ? matchingPrefix : 0).join(" ");
 }
 
-function offerVoiceChoice(announce = true) {
+function offerVoiceChoice() {
     if (!voiceChoice) return;
     voiceChoice.ready = true;
     if (!voiceChoice.entry) voiceChoice.entry = createCatalogEntry(voiceChoice.next, voiceChoice.final ? "En attente" : "Brouillon");
-    const box = byId("mia-barge-choice");
-    byId("mia-barge-question").value = voiceChoice.next;
-    box.hidden = false;
-    status("Mia est en pause. Choisis la réponse à écouter.");
-    if (announce && byId("voice").checked) {
-        speak("Veux-tu que je réponde d’abord à ta nouvelle question ? Dis oui pour la nouvelle, ou non pour continuer.");
-    }
+    // Après la fin de la parole, traiter automatiquement la question entendue,
+    // puis reprendre la réponse interrompue avec son audio et ses segments restants.
+    status("Mia a terminé l’écoute. Elle répond, puis reprend la conversation.");
+    selectVoiceChoice("switch");
 }
 
 function closeBargeRecognition({offer = false, announce = false} = {}) {
@@ -1675,9 +1672,13 @@ function startBargeRecognition(utterance) {
         const phrase = keys.join(" ");
         const ownKeys = new Set(state.own.split(/\s+/).map(bargeWord));
         const novel = new Set(keys.filter(word => word.length >= 3 && !ownKeys.has(word) && word !== "mia"));
-        const stop = /^(mia )?(stop|silence|tais toi|arrete|arrete de parler|attends)$/.test(phrase);
         const addressed = keys[0] === "mia";
-        if (!voiceChoice && final && stop) {
+        const sharedInterim = state.last && (phrase === state.last ||
+            phrase.startsWith(state.last + " ") || state.last.startsWith(phrase + " "));
+        const stop = /^(mia )?(stop|silence|tais toi|arrete|arrete de parler|attends)$/.test(phrase);
+        const credibleInterim = !final && (novel.size >= 2 ||
+            (addressed && novel.size >= 1) || (novel.size >= 1 && sharedInterim));
+        if (!voiceChoice && stop && (final || (credibleInterim && sharedInterim))) {
             streamQueue = [];
             voiceInterrupted = true;
             silenceMia();
@@ -1690,7 +1691,8 @@ function startBargeRecognition(utterance) {
             const credibleFinal = final && (sufficientlyDistinct || (addressed && novel.size >= 1));
             const sharedInterim = state.last && (phrase === state.last ||
                 phrase.startsWith(state.last + " ") || state.last.startsWith(phrase + " "));
-            const credibleInterim = !final && sufficientlyDistinct && Boolean(sharedInterim);
+            const credibleInterim = !final && (sufficientlyDistinct ||
+                (addressed && novel.size >= 1) || (novel.size >= 1 && sharedInterim));
             state.last = phrase;
             if (!credibleFinal && !credibleInterim) return;
 
