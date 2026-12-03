@@ -2847,7 +2847,7 @@ body.mia-android-app:has(#message:focus) main.mia-home:not(.deck-open){
 
 <style id="mia-collapsible-conversation">
 /* Petit volet latéral : Mia reste plein écran quand la conversation est repliée. */
-.chat-toggle{
+main.mia-home #chat-toggle{
   position:fixed!important;right:0!important;top:50%!important;transform:translateY(-50%)!important;
   z-index:10001!important;width:38px!important;min-height:68px!important;padding:8px 5px!important;
   display:grid!important;place-items:center!important;border:1px solid #c9b8ff!important;
@@ -2856,8 +2856,8 @@ body.mia-android-app:has(#message:focus) main.mia-home:not(.deck-open){
   box-shadow:0 0 18px #9a55ff75,0 6px 18px #0008!important;font-size:23px!important;
   cursor:pointer!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
 }
-.chat-toggle:hover{filter:brightness(1.18)}
-.chat-toggle:focus-visible{outline:3px solid #79dfff!important;outline-offset:3px!important}
+main.mia-home #chat-toggle:hover{filter:brightness(1.18)}
+main.mia-home #chat-toggle:focus-visible{outline:3px solid #79dfff!important;outline-offset:3px!important}
 main.mia-home.chat-hidden{
   display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;
   width:100%!important;max-width:none!important;flex:1 1 auto!important;height:auto!important;min-height:0!important;
