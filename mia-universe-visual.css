@@ -194,3 +194,16 @@ footer a{color:#e3c5ff!important}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
 }
+/* Repli visuel Mia : utiliser son portrait forêt si le modèle 3D distant échoue. */
+#avatar:not(.mia-3d-active) .mia-fallback[hidden]{
+  display:block!important;visibility:visible!important;position:absolute!important;
+  inset:0!important;z-index:1!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;object-fit:contain!important;
+  object-position:center 48%!important;filter:drop-shadow(0 10px 24px #000b);
+}
+#avatar.mia-3d-active .mia-fallback{display:none!important}
+#avatar:not(.mia-3d-active) #mia-3d-status{display:none!important}
+#avatar:not(.mia-3d-active){background:#07171a url("mia-forest-hero.webp") center/cover no-repeat!important}
+#avatar:not(.mia-3d-active)::before{
+  background:linear-gradient(180deg,#07101c20 42%,#04100ac0 100%)!important;
+}
