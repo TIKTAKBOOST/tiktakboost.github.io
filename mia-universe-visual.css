@@ -207,3 +207,14 @@ footer a{color:#e3c5ff!important}
 #avatar:not(.mia-3d-active)::before{
   background:linear-gradient(180deg,#07101c20 42%,#04100ac0 100%)!important;
 }
+
+/* Donner plus de place à Mia dans la scène desktop, sans couper sa robe. */
+@media (min-width:761px){
+  main.mia-home:not(.deck-open){grid-template-rows:minmax(clamp(600px,76svh,820px),auto) auto!important;}
+  main.mia-home #avatar,main.mia-home .studio{min-height:clamp(600px,76svh,820px)!important;}
+  #avatar:not(.mia-3d-active) .mia-fallback[hidden]{object-position:center 46%!important;}
+}
+@media (max-width:760px){
+  main.mia-home:not(.deck-open){grid-template-rows:minmax(260px,46svh) minmax(310px,54svh) auto!important;}
+  main.mia-home #avatar{min-height:260px!important;max-height:46svh!important;}
+}
