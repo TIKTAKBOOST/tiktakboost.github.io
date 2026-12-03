@@ -20,9 +20,11 @@
  nav.innerHTML='<button data-open="dialogue">▢ &nbsp; Dialogue</button><button data-open="github">⌘ &nbsp; GitHub</button><button data-open="validation">⬡ &nbsp; Validation</button>';
  document.body.appendChild(nav);
  const sheet=document.createElement("div");sheet.id="mia-app-sheet";
- sheet.innerHTML='<div class="card"><h2 id="mia-sheet-title">Mia</h2><p id="mia-sheet-copy"></p><button id="mia-sheet-close">Fermer</button></div>';
+ sheet.innerHTML='<div class="card"><h2 id="mia-sheet-title">Mia</h2><p id="mia-sheet-copy"></p><button id="mia-guide-open" hidden>Guide d’urgence hors ligne</button><button id="mia-sheet-close">Fermer</button></div>';
  document.body.appendChild(sheet);
- const show=(title,copy)=>{document.getElementById("mia-sheet-title").textContent=title;document.getElementById("mia-sheet-copy").textContent=copy;sheet.classList.add("open")};
+ const guideButton=document.getElementById("mia-guide-open");
+ guideButton.onclick=()=>{window.location.href="/mia-guide-survie.html"};
+ const show=(title,copy,withGuide=false)=>{document.getElementById("mia-sheet-title").textContent=title;document.getElementById("mia-sheet-copy").textContent=copy;guideButton.hidden=!withGuide;sheet.classList.add("open")};
  sheet.onclick=e=>{if(e.target===sheet)sheet.classList.remove("open")};
  document.getElementById("mia-sheet-close").onclick=()=>sheet.classList.remove("open");
  nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const s=b.dataset.open;
@@ -30,7 +32,7 @@
  if(s==="github")show("Projet Mia","Mia peut préparer une proposition de correction. Aucune modification du site ou de l’application ne part sans ton accord.");
  if(s==="validation")show("Validation","Chaque action devra afficher son résumé et attendre ta confirmation avant application.");
  };
- document.getElementById("mia-menu").onclick=()=>show("Menu Mia","Dialogue, projet GitHub et validation des actions.");
+ document.getElementById("mia-menu").onclick=()=>show("Menu Mia","Dialogue, projet GitHub, validation des actions et guide d’urgence hors ligne.",true);
  document.getElementById("mia-settings").onclick=()=>show("Réglages","Interface Mia Universe pour Android.");
  const form=document.getElementById("composer");
  const mic=document.getElementById("mic");
