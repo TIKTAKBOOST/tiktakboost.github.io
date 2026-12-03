@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
    frenchReady = voice.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE;
    voice.setOnUtteranceProgressListener(new UtteranceProgressListener() {
     public void onStart(String id) { if (id.equals(activeSpeechId)) signal("start", id); }
-    @Override public void onRangeStart(String id, int start, int end, Bundle params) {
+    @Override public void onRangeStart(String id, int start, int end, int frame) {
      if (id.equals(activeSpeechId)) signal("boundary", id + ":" + end);
     }
     public void onDone(String id) { if (!id.equals(activeSpeechId)) return; activeSpeechId = null; miaSpeaking = false; signal("end", id); microphoneHandler.postDelayed(listenAgain, 1200); }
