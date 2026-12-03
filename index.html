@@ -1534,6 +1534,8 @@ function offerVoiceChoice() {
     if (!voiceChoice) return;
     voiceChoice.ready = true;
     if (!voiceChoice.entry) voiceChoice.entry = createCatalogEntry(voiceChoice.next, voiceChoice.final ? "En attente" : "Brouillon");
+    byId("mia-barge-question").value = voiceChoice.next;
+    byId("mia-barge-choice").hidden = true;
     // Après la fin de la parole, traiter automatiquement la question entendue,
     // puis reprendre la réponse interrompue avec son audio et ses segments restants.
     status("Mia a terminé l’écoute. Elle répond, puis reprend la conversation.");
