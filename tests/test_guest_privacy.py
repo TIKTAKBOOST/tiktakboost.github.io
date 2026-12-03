@@ -46,7 +46,7 @@ class GuestPrivacyTests(unittest.TestCase):
         self.assertIn("saved.filter(m => m &&", source)
 
     def test_guest_does_not_read_local_history(self):
-        self.assertRegex(source, r"if \\(!guestMode\\) \\{\\s*try \\{\\s*const saved")
+        self.assertRegex(source, r"if \(!guestMode\) \{\s*try \{\s*const saved")
         self.assertNotIn('if (guestMode) throw new Error(', source)
 
     def test_guest_never_erases_existing_storage(self):
