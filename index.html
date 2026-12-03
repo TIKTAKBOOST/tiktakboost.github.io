@@ -1445,7 +1445,14 @@ function speak(content) {
     currentUtterance = utterance;
     if (!nativeVoice) byId("mia-voice-stop-compact").hidden = false;
     recentSpoken = cleanText;
-    if (recognition) { const old = recognition; recognition = null; old.onend = old.onresult = old.onerror = null; try { old.abort(); } catch {} }
+    if (recognition) {
+        const old = recognition;
+        recognition = null;
+        old.onend = old.onresult = old.onerror = null;
+        try { old.abort(); } catch {}
+        listening = false;
+        refresh();
+    }
 
     utterance.miaIndex = 0;
 
@@ -1591,18 +1598,10 @@ function stopMicrophone() {
 }
 
 function scheduleListening() {
-
     clearTimeout(listenTimer);
-
-    // Le pont vocal Android peut fonctionner sans l'API Web Speech du navigateur.
-    const browserSpeechActive = !nativeVoice && Boolean(globalThis.speechSynthesis?.speaking);
-    if (session && !busy && !currentUtterance && !browserSpeechActive && !streamQueue.length) {
-
-        listenTimer = setTimeout(
-            startListening,
-            Math.max(RESTART_DELAY, 1200)
-        );
-    }
+    if (!session || busy || currentUtterance || streamQueue.length) return;
+    const delay = Math.max(RESTART_DELAY, 1200, 1200 - (performance.now() - lastSpokenAt));
+    listenTimer = setTimeout(startListening, delay);
 }
 
 function normalizeCommand(text) {
@@ -1667,14 +1666,12 @@ function handleVoiceCommand(text) {
 
 function startListening() {
 
-    if (
-        !session ||
-        busy ||
-        recognition || currentUtterance || streamQueue.length ||
-        performance.now() - lastSpokenAt < 1200 ||
-        !SpeechRecognition ||
-        (!nativeVoice && Boolean(globalThis.speechSynthesis?.speaking))
-    ) return;
+    if (!session || busy || recognition || currentUtterance || streamQueue.length || !SpeechRecognition) return;
+    if (performance.now() - lastSpokenAt < 1200 ||
+        (!nativeVoice && Boolean(globalThis.speechSynthesis?.speaking))) {
+        scheduleListening();
+        return;
+    }
 
     const rec = new SpeechRecognition();
 
@@ -1685,25 +1682,50 @@ function startListening() {
     rec.continuous = true;
 
     let pauseTimer = null;
+    let stopTimer = null;
+    let stopping = false;
     let transcript = "";
+    let finalTranscript = "";
+
+    function finishRecognition(abortOld = false) {
+        clearTimeout(pauseTimer);
+        clearTimeout(stopTimer);
+        if (recognition !== rec) return;
+        recognition = null;
+        listening = false;
+        if (abortOld) {
+            rec.onend = rec.onresult = rec.onerror = null;
+            try { rec.abort(); } catch {}
+        }
+        refresh();
+        if (!session) return;
+        if (currentUtterance || !transcript.trim()) { scheduleListening(); return; }
+        const question = finalTranscript.trim().slice(0, 4000);
+        if (!question || question !== transcript.trim().slice(0, 4000)) {
+            status("Transcription à confirmer. Vérifie le texte, puis appuie sur Envoyer.");
+            return;
+        }
+        if (handleVoiceCommand(question)) {
+            byId("message").value = "";
+            return;
+        }
+        byId("message").value = question;
+        status("Question reçue : Mia cherche sa réponse…");
+        byId("composer").requestSubmit();
+    }
+
+    function requestRecognitionStop() {
+        if (recognition !== rec || stopping) return;
+        stopping = true;
+        // Mobile peut ne jamais émettre l’événement onend.
+        stopTimer = setTimeout(() => finishRecognition(true), 900);
+        try { rec.stop(); } catch { finishRecognition(true); }
+    }
 
     function endAfterPause() {
-
         clearTimeout(pauseTimer);
-
-        pauseTimer = setTimeout(() => {
-
-            if (
-                recognition === rec &&
-                transcript.trim()
-            ) {
-
-                try {
-                    rec.stop();
-                } catch {}
-
-            }
-
+        if (!stopping) pauseTimer = setTimeout(() => {
+            if (transcript.trim()) requestRecognitionStop();
         }, SILENCE_DELAY);
     }
 
@@ -1729,8 +1751,8 @@ function startListening() {
 
         clearTimeout(pauseTimer);
 
-        // Only consume new results; previous final results may contain Mia's echo.
-        const fresh = Array.from(event.results).slice(event.resultIndex || 0);
+        const allResults = Array.from(event.results);
+        const fresh = allResults.slice(event.resultIndex || 0);
         const incoming = fresh.map(result => result[0].transcript).join(" ").trim();
         if (currentUtterance) {
             const words = t => normalizeCommand(t).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
@@ -1747,40 +1769,39 @@ function startListening() {
             // Speaker echo cannot reliably be distinguished from arbitrary speech on mobile.
             const distinct = novel.length >= 2;
             if (!final || !heard.length || echo || (!command && !addressed && !distinct)) {
-                transcript = "";
+                transcript = finalTranscript = "";
                 return;
             }
             streamQueue = [];
             voiceInterrupted = true;
             silenceMia();
             if (command) {
-                transcript = "";
+                transcript = finalTranscript = "";
                 byId("message").value = "";
-                try { rec.stop(); } catch {}
+                requestRecognitionStop();
                 return;
             }
-            transcript = incoming;
+            transcript = finalTranscript = incoming;
         } else {
-            transcript = incoming;
+            transcript = allResults.map(result => result[0].transcript).join(" ").trim();
+            finalTranscript = allResults.filter(result => result.isFinal)
+                .map(result => result[0].transcript).join(" ").trim();
         }
 
         byId("message").value =
             transcript.slice(0, 4000);
         status("Mia a entendu : " + transcript.slice(0, 90));
 
-        // Une transcription définitive doit déclencher la réponse sans
-        // attendre indéfiniment un nouvel événement de silence Android.
-        const last = event.results[event.results.length - 1];
         endAfterPause();
     };
 
     rec.onerror = event => {
-
+        if (recognition !== rec) return;
         clearTimeout(pauseTimer);
 
         if (event.error === "no-speech" || event.error === "aborted") {
             status("Je n’ai pas entendu de question. Mia réécoute…");
-            // L'événement onend relance la session sans bloquer l'utilisateur.
+            requestRecognitionStop();
             return;
         }
 
@@ -1797,41 +1818,7 @@ function startListening() {
         status(details[event.error] || "Erreur du microphone : " + event.error);
     };
 
-    rec.onend = () => {
-
-        clearTimeout(pauseTimer);
-
-        if (recognition !== rec) return;
-
-        recognition = null;
-
-        listening = false;
-
-        refresh();
-
-        if (!session) return;
-
-        if (currentUtterance) { scheduleListening(); return; }
-        if (transcript.trim()) {
-            status("Question reconnue. Mia prépare sa réponse…");
-
-            if (handleVoiceCommand(transcript)) {
-
-                byId("message").value = "";
-
-                return;
-            }
-
-            // Envoyer la transcription après l'arrêt effectif du micro.
-            // Le formulaire refuse explicitement tout envoi tant que listening=true.
-            status("Question reçue : Mia cherche sa réponse…");
-            byId("composer").requestSubmit();
-
-        } else {
-
-            scheduleListening();
-        }
-    };
+    rec.onend = () => finishRecognition();
 
     try {
 
