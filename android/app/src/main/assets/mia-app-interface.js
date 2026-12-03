@@ -1,6 +1,18 @@
 (function(){
  if(!navigator.userAgent.includes("MiaAndroidApp/1")||window.__miaAndroidInterface)return;
  window.__miaAndroidInterface=true;document.body.classList.add("mia-app-interface");
+ const avatarHost=document.getElementById("avatar");
+ if(avatarHost&&!document.getElementById("mia-app-model")){
+  const model=document.createElement("model-viewer");model.id="mia-app-model";model.alt="Avatar 3D de Mia";
+  model.src="/mia-avatar-female.glb";model.setAttribute("camera-controls","");model.setAttribute("auto-rotate","");
+  model.setAttribute("auto-rotate-delay","0");model.setAttribute("rotation-per-second","7deg");
+  model.setAttribute("interaction-prompt","none");model.setAttribute("shadow-intensity","1");
+  model.setAttribute("camera-orbit","0deg 75deg 2.8m");model.setAttribute("field-of-view","35deg");
+  model.addEventListener("load",()=>{const old=document.getElementById("mia-3d-host");if(old)old.style.visibility="hidden";const status=document.getElementById("mia-3d-status");if(status)status.textContent="Mia est prête"});
+  model.addEventListener("error",()=>{const status=document.getElementById("mia-3d-status");if(status)status.textContent="Chargement 3D indisponible"});
+  avatarHost.appendChild(model);
+  const loader=document.createElement("script");loader.type="module";loader.src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js";document.head.appendChild(loader);
+ }
  const header=document.createElement("header");header.id="mia-app-header";
  header.innerHTML='<button class="round" id="mia-menu" aria-label="Menu">☰</button><div class="title">✧ MIA UNIVERSE<small>ESPACE PRIVÉ · ANDROID</small></div><button class="round" id="mia-settings" aria-label="Réglages">⚙</button>';
  document.body.appendChild(header);

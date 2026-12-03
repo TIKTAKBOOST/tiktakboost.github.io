@@ -254,16 +254,17 @@ public class MainActivity extends Activity {
     }
     String path = url.getPath();
     if ("/".equals(path)) path = "/index.html";
-    if (path == null || !path.matches("/[a-zA-Z0-9_-]+[.](html|css|js|webp)")) return null;
+    if (path == null || !path.matches("/[a-zA-Z0-9_-]+[.](html|css|js|webp|glb)")) return null;
 
     String mimeType;
     if (path.endsWith(".html")) mimeType = "text/html";
     else if (path.endsWith(".css")) mimeType = "text/css";
     else if (path.endsWith(".js")) mimeType = "text/javascript";
-    else mimeType = "image/webp";
+    else if (path.endsWith(".webp")) mimeType = "image/webp";
+    else mimeType = "model/gltf-binary";
     try {
      return new WebResourceResponse(
-         mimeType, path.endsWith(".webp") ? null : "UTF-8", getAssets().open(path.substring(1)));
+         mimeType, (path.endsWith(".webp") || path.endsWith(".glb")) ? null : "UTF-8", getAssets().open(path.substring(1)));
     } catch (IOException ignored) {
      String fallback = "<html lang=\"fr\"><meta charset=\"utf-8\"><body>Ressource locale Mia indisponible.</body></html>";
      return new WebResourceResponse("text/html", "UTF-8", new java.io.ByteArrayInputStream(fallback.getBytes(StandardCharsets.UTF_8)));

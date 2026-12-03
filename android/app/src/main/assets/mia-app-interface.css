@@ -37,3 +37,5 @@ body.mia-app-interface #send{height:42px!important;border:0!important;border-rad
 #mia-app-sheet .card{width:100%;padding:20px;border:1px solid #ffffff40;border-radius:22px;background:#101a2af5;color:white;box-shadow:0 10px 40px #0009}
 #mia-app-sheet button{padding:10px 14px;border:0;border-radius:12px;background:#087e5d;color:white;font-weight:750}
 @media(max-height:700px){body.mia-app-interface .studio{bottom:111px!important;height:31dvh!important;max-height:230px!important}#mia-app-header{height:70px}#mia-app-nav{bottom:65px}}
+
+body.mia-app-interface #mia-app-model{position:absolute;z-index:3;left:2%;top:88px;width:96%;height:calc(100% - 250px);--poster-color:transparent;background:transparent;--progress-bar-color:#b986ff;--progress-bar-height:2px}
