@@ -29,39 +29,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+      - name: Build Mia 2.2.27 debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug assemblePreview
-      - name: Verify APK exists
+        run: gradle --no-daemon assembleDebug
+      - name: Verify APK and bundled site
         run: |
           apk=android/app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/mia-badging"
+          grep -F "package: name='com.miauniverse.mia227test'" "$RUNNER_TEMP/mia-badging"
+          grep -F "application-label:'Mia 2.2.27 Test'" "$RUNNER_TEMP/mia-badging"
           for asset in index.html ambiance.css moteur.js atelier.html; do
             unzip -p "$apk" "assets/$asset" > "$RUNNER_TEMP/mia-asset"
             cmp "$asset" "$RUNNER_TEMP/mia-asset"
           done
-      - name: Verify the side-by-side APK
-        run: |
-          apk=android/app/build/outputs/apk/preview/app-preview.apk
-          tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/apksigner" verify "$apk"
-          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/mia-preview-badging"
-          grep -F "package: name='fr.tiktakboost.mia.live'" "$RUNNER_TEMP/mia-preview-badging"
-          grep -F "application-label:'Mia Live'" "$RUNNER_TEMP/mia-preview-badging"
-          unzip -p "$apk" assets/index.html > "$RUNNER_TEMP/mia-preview-index.html"
-          cmp index.html "$RUNNER_TEMP/mia-preview-index.html"
-          grep -Fq "mia-android-home-only" "$RUNNER_TEMP/mia-preview-index.html"
-          cp "$apk" "$RUNNER_TEMP/Mia-Live-1.0.5.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: mia-universe-android-debug
+          name: Mia-2.2.27-Test
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Mia-Live-1.0.5
-          path: ${{ runner.temp }}/Mia-Live-1.0.5.apk
-          if-no-files-found: error
+          retention-days: 14
 # Rebuild requested after the Mia passenger-seat scene update.
 # Rebuild after full Android mobile layout and Mia Universe header/logo update.
 # Rebuild Android with the Mia-only home screen.
+# Build the configured 2.2.27 debug variant for the updated listening recovery.
