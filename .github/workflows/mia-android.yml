@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'moteur.js'
       - '.github/workflows/mia-android.yml'
 permissions:
   contents: read
