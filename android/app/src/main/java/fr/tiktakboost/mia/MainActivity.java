@@ -125,6 +125,26 @@ public class MainActivity extends Activity {
   }
  }
 
+ private String readAppAsset(String name) throws IOException {
+  try (InputStream input = getAssets().open(name);
+       ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+   byte[] buffer = new byte[4096];
+   int count;
+   while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
+   return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+  }
+ }
+ private void applyAppInterface(WebView view) {
+  if (view == null || !home(view.getUrl())) return;
+  try {
+   String css = readAppAsset("mia-app-interface.css");
+   String js = readAppAsset("mia-app-interface.js");
+   String inject = "(function(){if(document.getElementById('mia-app-interface-style'))return;" +
+       "var s=document.createElement('style');s.id='mia-app-interface-style';s.textContent=" +
+       JSONObject.quote(css) + ";document.head.appendChild(s);" + js + "})()";
+   view.evaluateJavascript(inject, null);
+  } catch (IOException ignored) { }
+ }
  private boolean home(String url) {
   return (SITE_URL + "/").equals(url) || (SITE_URL + "/index.html").equals(url);
  }
@@ -222,6 +242,10 @@ public class MainActivity extends Activity {
   web.getSettings().setAllowFileAccess(false);
   web.getSettings().setAllowContentAccess(false);
   web.setWebViewClient(new WebViewClient() {
+   @Override public void onPageFinished(WebView view, String url) {
+    super.onPageFinished(view, url);
+    if (home(url)) applyAppInterface(view);
+   }
    @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
     Uri url = request.getUrl();
     if (!"GET".equals(request.getMethod()) || !"https".equals(url.getScheme())

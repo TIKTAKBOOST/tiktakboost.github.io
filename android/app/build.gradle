@@ -16,9 +16,13 @@ android {
 
 def bundledSiteDir = layout.buildDirectory.dir('generated/mia-site')
 def bundledSite = tasks.register('bundleMiaSite', Sync) {
-    from rootProject.layout.projectDirectory.dir('..')
-    include '*.html', '*.css', '*.js', '*.webp'
-    exclude 'test-*.html', 'laboratoire-*.html'
+    from(rootProject.layout.projectDirectory.dir('..')) {
+        include '*.html', '*.css', '*.js', '*.webp'
+        exclude 'test-*.html', 'laboratoire-*.html'
+    }
+    from(layout.projectDirectory.dir('src/main/assets')) {
+        include 'mia-app-interface.css', 'mia-app-interface.js'
+    }
     into bundledSiteDir
     doLast { assert new File(destinationDir, 'index.html').isFile() : 'Missing bundled Mia index.html' }
 }
