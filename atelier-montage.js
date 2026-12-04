@@ -237,8 +237,10 @@
     const card=videoTrack.querySelectorAll(".timeline-clip")[state.index];
     if(card)card.style.width=Math.max(46,sceneDuration(scene)*timelineScale)+"px";
     if(selected===state.index){
-      $("scene-start").value=scene.start.toFixed(2);
-      $("scene-end").value=scene.end.toFixed(2);
+      if(scene.kind==="video"){
+        $("scene-start").value=scene.start.toFixed(2);
+        $("scene-end").value=scene.end.toFixed(2);
+      } else $("scene-duration").value=sceneDuration(scene).toFixed(2);
     }
     const playhead=Number($("playhead").value)||0;
     drawAtTime(playhead);
