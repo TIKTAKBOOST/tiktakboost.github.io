@@ -1501,18 +1501,32 @@ function animateLips(utterance, isCurrent = () => currentUtterance === utterance
 let miaSpeechWatchdog = null;
 let miaSpeechRetry = 0;
 let miaSpeechTimer = null;
+function firstMiaVoiceCut(text) {
+    if (text.length <= 110) return text.length;
+    const head = text.slice(0, 145);
+    const sentence = [...head.matchAll(/[.!?…](?:[»”"])?(?=\s)/g)]
+        .find(m => m.index >= 30 && !/\b(?:M|Mme|Dr|Pr|etc|ex)$/i.test(head.slice(0,m.index)));
+    if (sentence) return sentence.index + sentence[0].length;
+    const clause = [...head.matchAll(/[,;:](?=\s)/g)].find(m => m.index >= 54);
+    if (clause) return clause.index + clause[0].length;
+    const wordBoundary = text.lastIndexOf(" ", 115);
+    return wordBoundary >= 64 ? wordBoundary : text.length;
+}
 function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
     const next = streamQueue.shift();
-    // Short utterances avoid mobile speech engines stopping long responses.
-    if (next.length > 240) {
-        let cut = next.lastIndexOf(" ", 240);
-        if (cut < 1) cut = 240;
-        streamQueue.unshift(next.slice(cut).trim());
-        speak(next.slice(0, cut).trim());
-    } else {
-        speak(next);
+    let cut = next.length;
+    // Démarrer avec une phrase courte, sans changer le contenu ou la voix.
+    if (browserDialogue && spokenReply && !spokenReply.firstSpeechChunk && !resumedAudio) {
+        spokenReply.firstSpeechChunk = true;
+        cut = firstMiaVoiceCut(next);
     }
+    if (cut > 240) {
+        cut = next.lastIndexOf(" ", 240);
+        if (cut < 1) cut = 240;
+    }
+    if (cut < next.length) streamQueue.unshift(next.slice(cut).trim());
+    speak(next.slice(0,cut).trim());
 }
 function miaLiveCaption(text){const el=document.getElementById("mia-live-subtitles");if(el)el.textContent=String(text||"").trim().slice(0,240)||"Parle à Mia pour commencer…";}
 // Défaut web : la même voix française que la vidéo. Le moteur Android natif reste inchangé.
@@ -1586,7 +1600,7 @@ function playMiaBuffer(utterance, buffer, offset = 0) {
 }
 function getMiaVoiceWorker() {
     if (!localVoiceWorker) {
-        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-timing3" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
+        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-timing4" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
         localVoiceWorker.onmessage = ({ data }) => {
             if (localVoiceJob && data?.id === localVoiceJob.id) localVoiceJob.receive(data);
         };

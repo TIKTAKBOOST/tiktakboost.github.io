@@ -5,7 +5,8 @@ import {createPiperPhonemize} from "https://cdn.jsdelivr.net/npm/@mintplex-labs/
 const voiceBase = "https://huggingface.co/rhasspy/piper-voices/resolve/9642c3d66c983be64ac78d7c95eaa30aee17f638/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx";
 const piperBase = "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize";
 ort.env.wasm.numThreads = 1;
-ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+const runtimeBase = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+ort.env.wasm.wasmPaths = runtimeBase;
 const cacheName = "mia-piper-siwis-9642c3d";
 async function getAsset(url, cacheModel = false) {
     let cache;
@@ -26,10 +27,20 @@ async function getAsset(url, cacheModel = false) {
     return bytes;
 }
 let pendingModel;
-async function loadModel(cachedModel) {
+let pendingRuntime;
+function prepareRuntime() {
+    // Télécharger le moteur et le modèle en parallèle, sans changer de version.
+    if (!pendingRuntime) {
+        pendingRuntime = getAsset(runtimeBase + "ort-wasm-simd-threaded.wasm")
+            .then(bytes => { ort.env.wasm.wasmBinary = bytes; })
+            .catch(() => { pendingRuntime = undefined; });
+    }
+    return pendingRuntime;
+}
+async function loadModel(cachedModel, earlyRuntime = false) {
     if (!pendingModel) {
         pendingModel = Promise.all([cachedModel ? cachedModel.arrayBuffer() : getAsset(voiceBase, true), getAsset(voiceBase + ".json"),
-            getAsset(piperBase + ".wasm"), getAsset(piperBase + ".data")])
+            getAsset(piperBase + ".wasm"), getAsset(piperBase + ".data"), earlyRuntime ? prepareRuntime() : undefined])
             .then(async ([model, config, wasmBinary, data]) => ({
                 session: await ort.InferenceSession.create(model, { executionProviders: ["wasm"] }),
                 config: JSON.parse(new TextDecoder().decode(config)),
@@ -58,12 +69,12 @@ self.addEventListener("message", event => {
     if (event.data?.type === "prepare-cached") {
         // Au démarrage, ne charger que si les poids sont déjà sur cet appareil.
         void caches.match(voiceBase, {cacheName}).then(hit => {
-            if (hit) return loadModel(hit);
+            if (hit) return loadModel(hit,true);
         }).catch(() => {});
         return;
     }
     if (event.data?.type === "prepare") {
-        void loadModel().catch(() => {});
+        void loadModel(undefined,true).catch(() => {});
         return;
     }
     const {id, text} = event.data || {};
