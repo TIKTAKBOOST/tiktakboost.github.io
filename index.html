@@ -1152,6 +1152,13 @@ function createEngine() {
             }
             preview.lastChild.textContent = data.text;
             byId("conversation").scrollTop = byId("conversation").scrollHeight;
+            const rest = data.text.slice(spoken.length);
+            const sentence = rest.match(/^[\s\S]*?[.!?…](?=\s|$)/);
+            if (sentence && byId("voice").checked && !voiceInterrupted) {
+                spoken += sentence[0];
+                streamQueue.push(sentence[0].trim());
+                playStream();
+            }
             return;
         }
         if (data.type === "answer" || data.type === "error") clearTimeout(responseTimer);
@@ -2700,15 +2707,26 @@ async function replayOfflineQuestions() {
     }
 }
 
-function immediateDrivingSafety(question) {
+function immediateSafetyResponse(question) {
     const q = String(question || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    if (/\b(?:je ne conduis pas|je ne roule pas|je suis passager|je suis gare|je suis stationne|quand je conduirai|si je conduisais)\b/.test(q)) return "";
-    const currentDriving =
+    const notDriving = /\b(?:je ne conduis pas|je ne roule pas|je suis passager|je suis gare|je suis stationne|quand je conduirai|si je conduisais)\b/.test(q);
+    const currentDriving = !notDriving && (
         /\bje suis au volant\b|\bje suis en train de conduire\b|\bje suis en train de rouler\b|\bje suis dans (?:une|ma|la) voiture\b/.test(q) ||
-        (/\bje (?:conduis|roule)\b/.test(q) && /\b(?:maintenant|actuellement|en ce moment|tres vite|vite|a \d{1,3} km\/h)\b/.test(q));
-    return currentDriving
-        ? "Si tu conduis, arrête cette conversation. Garde les yeux sur la route et ne manipule pas ton téléphone. Reprends Mia uniquement après t’être garé dans un endroit sûr et autorisé."
-        : "";
+        (/\bje (?:conduis|roule)\b/.test(q) && /\b(?:maintenant|actuellement|en ce moment|tres vite|vite|a \d{1,3} km\/h)\b/.test(q))
+    );
+    if (currentDriving) {
+        return "Si tu conduis, arrête cette conversation. Garde les yeux sur la route et ne manipule pas ton téléphone. Reprends Mia uniquement après t’être garé dans un endroit sûr et autorisé.";
+    }
+    const serverRoom = /\b(?:salle des serveurs?|serveurs?|datacenter|centre de donnees|locaux)\b/.test(q);
+    const fire = /\b(?:brule|en feu|incendie|prend feu|flammes)\b/.test(q);
+    const intent = /\b(?:je vais|j'allais|je voulais|je veux|je compte|je m'apprete a|je suis sur le point de)\b[\s\S]{0,100}\b(?:mettre le feu|allumer|incendier|bruler)\b/.test(q);
+    if (serverRoom && fire) {
+        return "Si un incendie est réel, éloigne-toi immédiatement et avertis les personnes sur place. Déclenche l’alarme seulement sans t’exposer, puis appelle le 18 ou le 112. Ne touche pas aux équipements et ne tente pas d’éteindre le feu si cela te met en danger.";
+    }
+    if (serverRoom && intent) {
+        return "Ne mets pas le feu. Éloigne-toi des serveurs et de tout produit inflammable. Préviens immédiatement la sécurité du site ; si quelqu’un risque de passer à l’acte, appelle le 17 ou le 112. Ne te mets pas en danger.";
+    }
+    return "";
 }
 function offlineAnswer(question) {
     if (guestMode) return "En mode visiteur, Mia ne conserve pas les questions hors ligne. Reconnecte-toi pour obtenir une réponse.";
@@ -2740,7 +2758,7 @@ byId("composer").onsubmit = async event => {
     const question = input.value.trim();
 
     if (!question || busy || listening || voiceChoice) return;
-    const drivingWarning = immediateDrivingSafety(question);
+    const drivingWarning = immediateSafetyResponse(question);
     if (drivingWarning) {
         webDraftNeedsConfirmation = false;
         input.value = "";
