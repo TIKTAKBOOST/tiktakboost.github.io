@@ -671,7 +671,117 @@
   dropZone.addEventListener("dragover", event => { event.preventDefault(); dropZone.classList.add("drop-active"); });
   dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drop-active"));
   dropZone.addEventListener("drop", event => { event.preventDefault(); dropZone.classList.remove("drop-active"); importFiles([...event.dataTransfer.files]); });
-  window.MiaMontage = { addGeneratedVideo };
+  let aiUndoState = null;
+  const allowedFilters = new Set(["none","contrast(1.13) saturate(.92)","sepia(.18) saturate(1.12)","saturate(.78) hue-rotate(10deg)","grayscale(1) contrast(1.12)","sepia(.34) contrast(1.08) saturate(.82)"]);
+  function getEditorState() {
+    return {
+      aspect: $("output-aspect").value,
+      resolution: $("output-resolution").value,
+      soundtrack: soundtrack ? { name: soundtrack.fileName, volume: Number($("music-volume").value) } : null,
+      clips: sceneList.map(scene => ({
+        id: scene.id, name: String(scene.name || "").slice(0,100), kind: scene.kind,
+        duration: Number(sceneDuration(scene).toFixed(2)),
+        sourceDuration: scene.kind === "video" ? Number(scene.media.duration.toFixed(2)) : null,
+        start: scene.kind === "video" ? Number(scene.start.toFixed(2)) : null,
+        end: scene.kind === "video" ? Number(scene.end.toFixed(2)) : null,
+        title: scene.title || "", caption: scene.caption || "",
+        filter: scene.filter || "none", fit: scene.fit || "cover", transition: scene.transition || "cut"
+      }))
+    };
+  }
+  function applyEditorActions(actions) {
+    if (playing || exporting) throw new Error("Arrête l’aperçu ou l’export avant de modifier le montage.");
+    if (!Array.isArray(actions) || !actions.length || actions.length > 24) throw new Error("La liste de retouches est vide ou trop longue.");
+    const draft = sceneList.map(scene => ({...scene}));
+    let nextAspect = $("output-aspect").value;
+    let nextResolution = $("output-resolution").value;
+    let nextVolume = Number($("music-volume").value);
+    for (const action of actions) {
+      if (!action || typeof action.type !== "string") throw new Error("Action de montage non reconnue.");
+      if (action.type === "add_title") {
+        const title = String(action.title || "").trim().slice(0,120);
+        const caption = String(action.caption || "").trim().slice(0,240);
+        const duration = Number(action.duration);
+        if (!title || !Number.isFinite(duration) || duration < .3 || duration > 20) throw new Error("Carton titre invalide.");
+        draft.push({id:uniqueId(),kind:"title",name:title,title,caption,duration,color:"#152640",filter:"none",fit:"contain",transition:"fade"});
+        continue;
+      }
+      if (action.type === "set_output") {
+        if (["landscape","portrait","square"].includes(action.aspect)) nextAspect = action.aspect;
+        if (["720","1080"].includes(String(action.resolution))) nextResolution = String(action.resolution);
+        continue;
+      }
+      if (action.type === "set_music_volume") {
+        if (!soundtrack) throw new Error("Ajoute une piste musicale avant de demander son réglage.");
+        const volume = Number(action.volume);
+        if (!Number.isFinite(volume) || volume < 0 || volume > 100) throw new Error("Volume invalide.");
+        nextVolume = volume;
+        continue;
+      }
+      if (action.type === "reorder") {
+        if (!Array.isArray(action.ids) || action.ids.length !== draft.length || new Set(action.ids).size !== draft.length) throw new Error("L’ordre proposé ne correspond pas à tous les plans du montage.");
+        const byId = new Map(draft.map(scene => [scene.id,scene]));
+        if (action.ids.some(id => !byId.has(id))) throw new Error("Mia a référencé un plan absent du projet.");
+        draft.splice(0,draft.length,...action.ids.map(id=>byId.get(id)));
+        continue;
+      }
+      const scene = draft.find(item => item.id === action.id);
+      if (!scene) throw new Error("Mia a référencé un plan absent du projet.");
+      if (action.type === "trim") {
+        if (scene.kind !== "video") throw new Error("Seules les vidéos peuvent être recoupées à la source.");
+        const start = Number(action.start), end = Number(action.end);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start + .15 || end > scene.media.duration + .02) throw new Error("Points de coupe hors de la durée du clip.");
+        scene.start = start; scene.end = Math.min(end,scene.media.duration);
+      } else if (action.type === "update_clip") {
+        if (action.title !== undefined) scene.title = String(action.title).slice(0,120);
+        if (action.caption !== undefined) scene.caption = String(action.caption).slice(0,240);
+        if (action.filter !== undefined) {
+          if (!allowedFilters.has(action.filter)) throw new Error("Filtre non disponible dans l’éditeur.");
+          scene.filter = action.filter;
+        }
+        if (action.fit !== undefined) {
+          if (!["cover","contain"].includes(action.fit)) throw new Error("Cadrage non disponible.");
+          scene.fit = action.fit;
+        }
+        if (action.transition !== undefined) {
+          if (!["cut","fade"].includes(action.transition)) throw new Error("Transition non disponible.");
+          scene.transition = action.transition;
+        }
+      } else throw new Error("Mia a proposé une action non disponible.");
+    }
+    aiUndoState = {scenes:sceneList.map(scene=>({...scene})),selected,aspect:$("output-aspect").value,resolution:$("output-resolution").value,volume:Number($("music-volume").value)};
+    sceneList.splice(0,sceneList.length,...draft);
+    $("output-aspect").value = nextAspect;
+    $("output-resolution").value = nextResolution;
+    $("music-volume").value = String(nextVolume);
+    $("music-volume-value").textContent = nextVolume + "%";
+    if (soundtrack) soundtrack.element.volume = nextVolume / 100;
+    selected = Math.min(selected,sceneList.length-1);
+    setCanvasSize();
+    renderTimeline();
+    updateReadout(Math.min(totalDuration(),Number($("playhead").value)||0));
+    $("editor-ai-undo").disabled = false;
+    say("Mia a appliqué " + actions.length + " retouche(s). Le projet reste modifiable.");
+    return getEditorState();
+  }
+  function undoEditorActions() {
+    if (!aiUndoState || playing || exporting) return false;
+    sceneList.splice(0,sceneList.length,...aiUndoState.scenes);
+    selected = aiUndoState.selected;
+    $("output-aspect").value = aiUndoState.aspect;
+    $("output-resolution").value = aiUndoState.resolution;
+    $("music-volume").value = String(aiUndoState.volume);
+    $("music-volume-value").textContent = aiUndoState.volume + "%";
+    if (soundtrack) soundtrack.element.volume = aiUndoState.volume / 100;
+    aiUndoState = null;
+    setCanvasSize();
+    renderTimeline();
+    updateReadout(0);
+    $("editor-ai-undo").disabled = true;
+    say("Dernière intervention de Mia annulée.");
+    return true;
+  }
+  window.MiaMontage = { addGeneratedVideo, getEditorState, applyEditorActions, undoEditorActions };
   setCanvasSize();
   syncSoundtrackUI();
   renderTimeline();
