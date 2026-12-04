@@ -692,6 +692,7 @@ header>a:first-child:not(.brand)::before{content:"";display:inline-block;width:4
     <section class="studio" id="mia-conversation-panel" aria-label="Conversation">
 
         <div class="bar">
+            <h2 id="mia-messages-heading">Messages</h2>
 
             <button id="reset" type="button">
                 Nouvelle conversation
@@ -4208,7 +4209,7 @@ main.mia-home.chat-hidden:not(.deck-open) #avatar:not(.mia-3d-active) .mia-fallb
   if(!main||!panel||!toggle)return;
   function setChatHidden(hidden){
     main.classList.toggle("chat-hidden",hidden);
-    const label=androidApp?(hidden?"Ouvrir l’écriture":"Fermer la conversation"):(hidden?"Ouvrir la conversation":"Masquer la conversation");
+    const label=androidApp?(hidden?"Ouvrir l’écriture":"Fermer la conversation"):(hidden?"Ouvrir les messages":"Revenir à Mia");
     toggle.setAttribute("aria-expanded",String(!hidden));
     toggle.setAttribute("aria-label",label);
     toggle.setAttribute("title",label);
@@ -4218,7 +4219,14 @@ main.mia-home.chat-hidden:not(.deck-open) #avatar:not(.mia-3d-active) .mia-fallb
   }
   setChatHidden(document.documentElement.classList.contains("mia-web-first-view")||androidApp);
   main.dataset.miaChatReady = "true";
-  toggle.addEventListener("click",()=>setChatHidden(!main.classList.contains("chat-hidden")));
+  toggle.addEventListener("click",()=>{
+    const opening=main.classList.contains("chat-hidden");
+    setChatHidden(!opening);
+    if(opening && document.documentElement.classList.contains("mia-web-first-view")){
+      const messages=document.getElementById("conversation");
+      if(messages) messages.scrollTop=messages.scrollHeight;
+    }
+  });
 })();
 </script>
 <style id="mia-android-easy-interface">
@@ -4281,6 +4289,58 @@ html.mia-web-first-view body:not(.mia-bubble) #avatar:not(.mia-3d-active):not(.m
 }
 #mia-load-clock{flex:none;font-variant-numeric:tabular-nums;color:#e3defc}
 html.mia-web-first-view body:not(.mia-bubble) #avatar:not(.mia-3d-active):not(.mia-3d-error) #mia-3d-percent{display:none}
+</style>
+<style id="mia-full-page-messages">
+#mia-messages-heading{display:none}
+html.mia-web-first-view:has(main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)) body:not(.mia-bubble){
+ overflow:hidden!important
+}
+html.mia-web-first-view body:not(.mia-bubble) main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)>.studio{
+ position:fixed!important;inset:0!important;grid-area:auto!important;transform:none!important;
+ z-index:10000!important;box-sizing:border-box!important;width:100%!important;
+ height:100dvh!important;max-width:none!important;min-height:0!important;max-height:none!important;
+ display:flex!important;flex-direction:column!important;gap:0!important;margin:0!important;
+ padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;
+ overflow:hidden!important;background:#f5f2ff!important;color:#201832!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important
+}
+html.mia-web-first-view body:not(.mia-bubble) main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)>#chat-toggle{
+ position:fixed!important;inset:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto!important;
+ min-width:44px!important;width:44px!important;min-height:44px!important;height:44px!important;
+ transform:none!important;border-radius:12px!important;border-right:1px solid #c9b8ff!important
+}
+html.mia-web-first-view :is(main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)) #mia-messages-heading{
+ display:block;margin:0 auto 0 0;color:#201832;font-size:clamp(18px,3vw,26px);font-weight:700;line-height:1.2
+}
+html.mia-web-first-view main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)>.studio>.bar{
+ min-height:44px;padding:4px 54px 7px 0!important;display:flex!important;gap:8px;
+ align-items:center;justify-content:flex-end;flex-wrap:wrap
+}
+html.mia-web-first-view main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)>.studio #conversation{
+ display:flex!important;flex:1 1 0!important;flex-direction:column!important;height:auto!important;min-height:40px!important;
+ gap:12px;overflow:auto!important;overscroll-behavior:contain;
+ padding:12px clamp(2px,4vw,36px)!important
+}
+html.mia-web-first-view main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)>.studio>.controls{
+ flex:0 0 auto!important;max-height:46%!important;overflow:auto!important;
+ padding:8px 0 0!important;border-radius:0!important
+}
+html.mia-web-first-view main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)>.studio #message{
+ font-size:16px!important
+}
+html.mia-web-first-view main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open) #conversation .bubble{
+ flex:0 0 auto;align-self:flex-start;max-width:min(91%,760px)!important;overflow-wrap:anywhere;
+ margin:0!important;font-size:clamp(16px,2.1vw,18px)!important;line-height:1.5!important;
+ background:#fff!important;padding:10px 14px!important
+}
+html.mia-web-first-view main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open) #conversation .bubble.user{
+ align-self:flex-end!important;background:#e8ddff!important
+}
+html.mia-web-first-view main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open) #welcome[hidden]{display:none!important}
+html.mia-web-first-view main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)>#avatar,
+html.mia-web-first-view body:not(.mia-bubble):has(main.mia-home[data-mia-chat-ready]:not(.chat-hidden,.deck-open)) :is(.site-header,.mia-support-bar,footer){
+ visibility:hidden!important
+}
 </style>
 </body>
 </html>
