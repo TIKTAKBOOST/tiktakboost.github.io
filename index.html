@@ -1070,6 +1070,9 @@ let currentUtterance = null;
 
 const SILENCE_DELAY = 1500;
 const RESTART_DELAY = 300;
+const WEB_LISTEN_RESTART = 260;
+const WEB_OUTPUT_TAIL = 380;
+const WEB_ECHO_GUARD = 900;
 
 const channel =
     typeof BroadcastChannel === "function"
@@ -2077,6 +2080,7 @@ function startBargeRecognition(utterance) {
 }
 
 function silenceMia(keepBarge = false) {
+    if (browserDialogue && currentUtterance && byId("avatar").classList.contains("speaking")) lastSpokenAt = performance.now();
     if (!keepBarge) closeBargeRecognition();
  clearInterval(miaSpeechWatchdog); clearTimeout(miaSpeechTimer); miaSpeechRetry = 0;
  miaLiveCaption("");
@@ -2315,7 +2319,9 @@ function stopMicrophone() {
 function scheduleListening() {
     clearTimeout(listenTimer);
     if (!session || busy || currentUtterance || streamQueue.length || (voiceChoice && !voiceChoice.ready)) return;
-    const delay = Math.max(RESTART_DELAY, 1200, 1200 - (performance.now() - lastSpokenAt));
+    const delay = browserDialogue
+        ? Math.ceil(Math.max(WEB_LISTEN_RESTART, WEB_OUTPUT_TAIL - (performance.now() - lastSpokenAt))) + 4
+        : Math.max(RESTART_DELAY, 1200, 1200 - (performance.now() - lastSpokenAt));
     listenTimer = setTimeout(startListening, delay);
 }
 
@@ -2383,7 +2389,7 @@ function handleVoiceCommand(text) {
 function startListening() {
 
     if (!session || busy || recognition || currentUtterance || streamQueue.length || !SpeechRecognition || (voiceChoice && !voiceChoice.ready)) return;
-    if (((!browserDialogue || lastSpokenAt > 0) && performance.now() - lastSpokenAt < 1200) ||
+    if (((!browserDialogue || lastSpokenAt > 0) && performance.now() - lastSpokenAt < (browserDialogue ? WEB_OUTPUT_TAIL : 1200)) ||
         (!nativeVoice && Boolean(globalThis.speechSynthesis?.speaking))) {
         scheduleListening();
         return;
@@ -2403,6 +2409,8 @@ function startListening() {
     let speechEnded = false;
     let transcript = "";
     let finalTranscript = "";
+    let earlyEchoStart = false;
+    const confirmedEchoRows = new Map();
 
     function finishRecognition(abortOld = false) {
         clearTimeout(pauseTimer);
@@ -2472,6 +2480,8 @@ function startListening() {
     rec.onspeechstart = () => {
         // Ne jamais interrompre Mia sur un simple événement acoustique.
         status("Voix détectée. Mia transcrit ta question…");
+        earlyEchoStart = browserDialogue && lastSpokenAt > 0 &&
+            performance.now() - lastSpokenAt < WEB_ECHO_GUARD;
 
         speechEnded = false;
         clearTimeout(pauseTimer);
@@ -2488,8 +2498,25 @@ function startListening() {
 
         clearTimeout(pauseTimer);
 
-        const allResults = Array.from(event.results);
-        const fresh = allResults.slice(event.resultIndex || 0);
+        const rows = Array.from(event.results);
+        const echoWindow = browserDialogue && !currentUtterance && lastSpokenAt > 0 &&
+            (earlyEchoStart || performance.now() - lastSpokenAt < WEB_ECHO_GUARD);
+        const echoWords = text => text.split(/\s+/).map(bargeWord).filter(Boolean);
+        const ownTail = echoWindow ? echoWords(recentSpoken).slice(-20).join(" ") : "";
+        const keep = rows.map((row,index) => {
+            if (!browserDialogue || (!echoWindow && !confirmedEchoRows.has(index))) return true;
+            const words=echoWords(row[0].transcript);
+            const phrase=words.join(" ");
+            if (confirmedEchoRows.get(index)===phrase) return false;
+            if (ownTail && words.length >= 3 && (" "+ownTail+" ").includes(" "+phrase+" ")) {
+                if (row.isFinal) confirmedEchoRows.set(index,phrase);
+                return false;
+            }
+            return true;
+        });
+        const allResults = rows.filter((_,index)=>keep[index]);
+        const fresh = rows.slice(event.resultIndex || 0).filter((_,index)=>keep[index+(event.resultIndex || 0)]);
+        if (!allResults.length) { transcript=finalTranscript=""; return; }
         const incoming = fresh.map(result => result[0].transcript).join(" ").trim();
         if (currentUtterance) {
             const words = t => normalizeCommand(t).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
