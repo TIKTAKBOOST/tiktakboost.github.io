@@ -465,6 +465,14 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
 #avatar.mia-3d-active .mia-3d-status{display:none}
 @media(max-width:760px){#avatar .mia-3d-status{bottom:20px;width:min(320px,calc(100% - 26px));padding:12px 14px}}
 </style>
+
+<style id="mia-instant-3d-preview">
+#avatar .mia-3d-preview{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;pointer-events:none;opacity:1;transition:opacity .24s ease}
+#avatar.mia-3d-active .mia-3d-preview{opacity:0}
+#avatar.mia-3d-active.speaking .mia-3d-host{filter:brightness(1)}
+#avatar.mia-3d-active[data-state="thinking"] .mia-3d-host{filter:saturate(1.03)}
+@media(prefers-reduced-motion:reduce){#avatar .mia-3d-preview{transition:none}}
+</style>
 </head>
 
 <body>
@@ -515,7 +523,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
          role="group"
          aria-label="Mia en direct">
 
-        <div class="live-top"><span class="live-pill">MIA EN DIRECT</span><a class="live-name studio-link" href="atelier.html" aria-label="Ouvrir le studio vidéo">STUDIO IA</a></div><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
+        <div class="live-top"><span class="live-pill">MIA EN DIRECT</span><a class="live-name studio-link" href="atelier.html" aria-label="Ouvrir le studio vidéo">STUDIO IA</a></div><img id="mia-3d-preview" class="mia-3d-preview" src="/mia-2-instant-preview.webp?v=matte20261204" alt="" aria-hidden="true" fetchpriority="high"><div id="mia-3d-host" class="mia-3d-host" aria-hidden="true"></div><div id="mia-live-subtitles" class="live-subtitles" aria-live="off">Parle à Mia pour commencer…</div>
         
         <div class="mia-cockpit" aria-hidden="true" hidden>
             <div class="mia-cockpit-wheel"></div>
@@ -2793,7 +2801,7 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
     loading('Mia se prépare…');
     const {TalkingHead}=await import('talkinghead');
     loading('Téléchargement de son modèle 3D…');
-    const response=await fetch('/mia-2.glb?v=20261204-mia2',{cache:'force-cache'});
+    const response=await fetch('/mia-2.glb?v=matte20261204',{cache:'force-cache'});
     if(!response.ok) throw new Error('Modèle Mia indisponible ('+response.status+')');
     const total=Number(response.headers.get('content-length'))||0;
     const reader=response.body?.getReader?.();
@@ -2812,7 +2820,7 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
     }
     modelObjectUrl=URL.createObjectURL(blob);
     loading('Mia met sa scène 3D en place…');
-    const head=new TalkingHead(host,{cameraView:'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
+    const head=new TalkingHead(host,{cameraView:'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr'],lightAmbientColor:0xffe5d7,lightAmbientIntensity:1.35,lightDirectColor:0xffd3bd,lightDirectIntensity:13,lightDirectPhi:0.1,lightDirectTheta:2});
     await head.showAvatar({url:modelObjectUrl,body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
     URL.revokeObjectURL(modelObjectUrl);modelObjectUrl='';
     window.miaTalkingHead=head;
