@@ -1621,7 +1621,7 @@ function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
     const next = streamQueue.shift();
     let cut = next.length;
-    if (cut > 1150 {
+    if (cut > 1150) {
         const head = next.slice(0, 1150);
         const sentences = [...head.matchAll(/[.!?…](?:[»”"])?(?=\s|$)/g)];
         const lastSentence = sentences.at(-1);
