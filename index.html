@@ -1071,7 +1071,7 @@ let currentUtterance = null;
 const SILENCE_DELAY = 1500;
 const RESTART_DELAY = 300;
 const WEB_LISTEN_RESTART = 260;
-const WEB_OUTPUT_TAIL = 380;
+let webListenHoldUntil = 0;
 const WEB_ECHO_GUARD = 900;
 
 const channel =
@@ -2079,8 +2079,17 @@ function startBargeRecognition(utterance) {
     try { rec.start(); } catch { closeBargeRecognition(); }
 }
 
+function markMiaVoiceEnded(utterance) {
+    lastSpokenAt = performance.now();
+    if (!browserDialogue) return;
+    // Un casque et un haut-parleur n’ont pas le même temps de sortie audio.
+    const measured = Number.isFinite(utterance?.miaAudioStarted)
+        ? Math.max(0,voiceContext?.baseLatency||0)+Math.max(0,voiceContext?.outputLatency||0)
+        : .16;
+    webListenHoldUntil = lastSpokenAt + Math.min(380,Math.max(100,Math.ceil(measured*1000)+55));
+}
 function silenceMia(keepBarge = false) {
-    if (browserDialogue && currentUtterance && byId("avatar").classList.contains("speaking")) lastSpokenAt = performance.now();
+    if (browserDialogue && currentUtterance && byId("avatar").classList.contains("speaking")) markMiaVoiceEnded(currentUtterance);
     if (!keepBarge) closeBargeRecognition();
  clearInterval(miaSpeechWatchdog); clearTimeout(miaSpeechTimer); miaSpeechRetry = 0;
  miaLiveCaption("");
@@ -2194,7 +2203,7 @@ function speak(content) {
         if (currentUtterance !== utterance) return;
         finishMiaTranscriptSegment(utterance);
         closeBargeRecognition();
-        lastSpokenAt = performance.now();
+        markMiaVoiceEnded(utterance);
 
         clearInterval(miaSpeechWatchdog);
         currentUtterance = null;
@@ -2319,8 +2328,10 @@ function stopMicrophone() {
 function scheduleListening() {
     clearTimeout(listenTimer);
     if (!session || busy || currentUtterance || streamQueue.length || (voiceChoice && !voiceChoice.ready)) return;
+    const now = performance.now();
+    const afterVoice = lastSpokenAt > 0 && now - lastSpokenAt < WEB_ECHO_GUARD;
     const delay = browserDialogue
-        ? Math.ceil(Math.max(WEB_LISTEN_RESTART, WEB_OUTPUT_TAIL - (performance.now() - lastSpokenAt))) + 4
+        ? Math.ceil(Math.max(afterVoice ? 50 : WEB_LISTEN_RESTART, webListenHoldUntil - now)) + 4
         : Math.max(RESTART_DELAY, 1200, 1200 - (performance.now() - lastSpokenAt));
     listenTimer = setTimeout(startListening, delay);
 }
@@ -2389,7 +2400,7 @@ function handleVoiceCommand(text) {
 function startListening() {
 
     if (!session || busy || recognition || currentUtterance || streamQueue.length || !SpeechRecognition || (voiceChoice && !voiceChoice.ready)) return;
-    if (((!browserDialogue || lastSpokenAt > 0) && performance.now() - lastSpokenAt < (browserDialogue ? WEB_OUTPUT_TAIL : 1200)) ||
+    if ((browserDialogue ? performance.now() < webListenHoldUntil : performance.now() - lastSpokenAt < 1200) ||
         (!nativeVoice && Boolean(globalThis.speechSynthesis?.speaking))) {
         scheduleListening();
         return;
@@ -2457,7 +2468,7 @@ function startListening() {
         clearTimeout(pauseTimer);
         // Un résultat provisoire garde le délai long et n’est jamais envoyé tout seul.
         const confirmed = browserDialogue && !voiceChoice && hasCompleteTranscript();
-        const delay = confirmed ? (speechEnded ? 260 : 800) : SILENCE_DELAY;
+        const delay = confirmed ? (speechEnded ? 0 : 800) : SILENCE_DELAY;
         if (!stopping) pauseTimer = setTimeout(() => {
             if (transcript.trim()) requestRecognitionStop();
         }, delay);
