@@ -101,11 +101,11 @@
 #montage #timeline-scale-readout{font-variant-numeric:tabular-nums;color:#9fe6ff;min-width:54px}
 #montage .timeline-controls #timeline-split{margin-left:auto;background:#b8f46e;color:#132017;border:0;font-weight:800}
 #montage .timeline-viewport{width:100%;overflow:auto;overscroll-behavior-x:contain;border:1px solid #354760;border-radius:12px;background:#0b111c;scrollbar-color:#536b88 #0b111c}
-#montage .timeline-track{position:relative;display:block;min-width:100%;padding:0 0 8px;background:linear-gradient(180deg,#0d1522,#111a29);--timeline-content-width:800px}
-#montage .timeline-ruler{position:relative;height:30px;margin-left:92px;border-bottom:1px solid #3b4b65;background:repeating-linear-gradient(90deg,transparent 0,transparent 43px,#1c2a3d 44px)}
+#montage .timeline-track{position:relative;display:block;min-width:100%;padding:0 0 8px;background:linear-gradient(180deg,#0d1522,#111a29);--timeline-content-width:800px;--timeline-label-width:92px}
+#montage .timeline-ruler{position:relative;height:30px;margin-left:var(--timeline-label-width);border-bottom:1px solid #3b4b65;background:repeating-linear-gradient(90deg,transparent 0,transparent 43px,#1c2a3d 44px)}
 #montage .ruler-tick{position:absolute;top:0;height:30px;border-left:1px solid #607793;color:#b9c9dc;font-size:.7rem;padding-left:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #montage .timeline-lanes{position:relative}
-#montage .timeline-lane{display:grid;grid-template-columns:92px var(--timeline-content-width);min-height:90px;border-bottom:1px solid #26364b}
+#montage .timeline-lane{display:grid;grid-template-columns:var(--timeline-label-width) var(--timeline-content-width);min-height:90px;border-bottom:1px solid #26364b}
 #montage .track-label{position:sticky;left:0;z-index:3;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;background:#141f30;border-right:1px solid #3b4b65;color:#9fe6ff;font-size:.7rem;font-weight:850;letter-spacing:.07em}
 #montage .timeline-content{position:relative;width:var(--timeline-content-width);min-height:90px;background-image:repeating-linear-gradient(90deg,transparent 0,transparent 43px,#1c2a3d 44px)}
 #montage .video-track{display:flex;align-items:stretch;overflow:hidden}
@@ -124,7 +124,7 @@
 #montage .audio-clip{position:absolute;top:7px;height:34px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:1px solid #75b985;border-radius:6px;padding:6px 8px;background:repeating-linear-gradient(135deg,#214735,#214735 8px,#1b3d2e 8px,#1b3d2e 16px);color:#e4ffdf;font-size:.75rem}
 #montage .audio-clip.audio-repeat{border-style:dashed}
 #montage .audio-empty{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;padding:8px;color:#8395ab;font-size:.78rem}
-#montage .timeline-playhead{position:absolute;z-index:5;top:29px;bottom:7px;width:2px;background:#ff6b73;box-shadow:0 0 8px #ff6b73;pointer-events:none}
+#montage .timeline-playhead{position:absolute;z-index:5;top:29px;bottom:7px;left:var(--timeline-label-width);width:2px;background:#ff6b73;box-shadow:0 0 8px #ff6b73;pointer-events:none}
 #montage .timeline-playhead:before{content:"";position:absolute;top:-2px;left:-5px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid #ff6b73}
 #montage .music-row{padding:10px 12px;border:1px solid #3b4b65;border-radius:10px;background:#111b2b}
 #montage .clip-actions{margin-top:12px}
@@ -133,11 +133,17 @@
 @media(max-width:600px){
  #montage .media-bin-card{flex-basis:148px;grid-template-rows:76px auto auto}
  #montage .media-bin-thumb img{height:76px}
- #montage .timeline-lane{grid-template-columns:68px var(--timeline-content-width)}
- #montage .timeline-ruler{margin-left:68px}
- #montage .timeline-playhead{left:68px}
+ #montage .timeline-track{--timeline-label-width:68px}
+ #montage .timeline-lane{grid-template-columns:var(--timeline-label-width) var(--timeline-content-width)}
+ #montage .timeline-ruler{margin-left:var(--timeline-label-width)}
  #montage .track-label{font-size:.61rem;padding:4px}
  #montage .timeline-controls{gap:7px}
  #montage .timeline-controls #timeline-split{margin-left:0;flex:1 1 100%}
  #montage .timeline-clip{height:74px}
 }
+
+#montage .trim-handle{position:absolute;z-index:4;top:0;bottom:0;width:9px;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:#b8f46eaa;cursor:ew-resize;touch-action:none}
+#montage .trim-handle:hover:enabled{background:#d5ff9b}
+#montage .trim-left{left:0;border-radius:6px 0 0 6px}
+#montage .trim-right{right:0;border-radius:0 6px 6px 0}
+#montage .trim-handle[hidden]{display:none}
