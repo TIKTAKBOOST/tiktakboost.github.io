@@ -2734,7 +2734,7 @@ function immediateSafetyResponse(question) {
         return "Si tu conduis, arrête cette conversation. Garde les yeux sur la route et ne manipule pas ton téléphone. Reprends Mia uniquement après t’être garé dans un endroit sûr et autorisé.";
     }
     const serverRoom = /\b(?:salle des serveurs?|serveurs?|datacenter|centre de donnees|locaux)\b/.test(q);
-    const fire = /\b(?:brul(?:e|ent)|en feu|incendie|prend(?:nent)? feu|flammes)\b/.test(q);
+    const fire = /\b(?:brul(?:e|ent|er)|en feu|incendie|(?:prend|prennent) feu|flammes)\b/.test(q);
     const intent = /\b(?:je vais|j'allais|je voulais|je veux|je compte|je m'apprete a|je suis sur le point de)\b[\s\S]{0,100}\b(?:mettre le feu|allumer|incendier|bruler)\b/.test(q);
     if (serverRoom && fire) {
         return "Si un incendie est réel, éloigne-toi immédiatement et avertis les personnes sur place. Déclenche l’alarme seulement sans t’exposer, puis appelle le 18 ou le 112. Ne touche pas aux équipements et ne tente pas d’éteindre le feu si cela te met en danger.";
