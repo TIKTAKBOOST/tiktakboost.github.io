@@ -1058,6 +1058,8 @@ let listening = false;
 let webMicAudioReady = false;
 let webMicUnavailable = false;
 let session = false;
+let webDraftNeedsConfirmation = false;
+let webMicPausedForEditing = false;
 let listenTimer = null;
 let turnVersion = 0;
 
@@ -1084,7 +1086,7 @@ function refresh() {
     if (browserDialogue && !visualMiaBubble) {
         const pill = avatar.querySelector(".live-pill");
         if (!recognition || !listening) webMicAudioReady = false;
-        const label = webMicUnavailable ? "MICRO INDISPONIBLE" :
+        const label = webDraftNeedsConfirmation ? "TEXTE À CONFIRMER · OUVRE LES MESSAGES" : webMicUnavailable ? "MICRO INDISPONIBLE" :
             listening ? (webMicAudioReady ? "JE T’ÉCOUTE" : "OUVERTURE DU MICRO…") : "MIA EN DIRECT";
         if (pill && pill.textContent !== label) pill.textContent = label;
     }
@@ -1502,23 +1504,106 @@ function animateLips(utterance, isCurrent = () => currentUtterance === utterance
 let miaSpeechWatchdog = null;
 let miaSpeechRetry = 0;
 let miaSpeechTimer = null;
-// Le texte suit le passage réellement commencé, et non le temps de calcul.
-function updateMiaTranscript(entry, fragment = null) {
-    const view = entry?.liveTranscript;
-    if (!view) return;
-    let end = view.text.length;
-    if (fragment !== null) {
-        const remaining = view.text.slice(view.shown);
-        const clean = remaining.trimStart();
-        if (!clean.startsWith(fragment)) return; // Reprise d’un passage déjà affiché.
-        end = view.shown + remaining.length - clean.length + fragment.length;
-    }
+// Défilement calé sur la lecture réelle, pas sur la génération de la réponse.
+function setMiaTranscriptEnd(view, end) {
+    if (end <= view.shown) return;
     const log = byId("conversation");
     const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop < 36;
     view.shown = end;
     view.node.textContent = view.text.slice(0, end);
     if (nearBottom) log.scrollTop = log.scrollHeight;
-    if (fragment === null) delete entry.liveTranscript;
+}
+function updateMiaTranscript(entry) {
+    const view = entry?.liveTranscript;
+    if (!view) return;
+    clearTimeout(view.readTimer);
+    view.readButton?.remove();
+    setMiaTranscriptEnd(view,view.text.length);
+    delete entry.liveTranscript;
+}
+function allowMiaTranscriptRead(entry, bubble) {
+    const view=entry.liveTranscript;
+    view.readTimer=setTimeout(() => {
+        if(entry.liveTranscript!==view || !bubble.isConnected) return;
+        const read=document.createElement("button");
+        read.type="button";
+        read.textContent="Lire toute la réponse";
+        read.style.display="block";
+        read.style.marginTop="8px";
+        read.onclick=()=>updateMiaTranscript(entry);
+        view.readButton=read;
+        bubble.append(read);
+    },3500);
+}
+function miaWordCompletionTimes(buffer, words) {
+    const pcm=buffer.getChannelData(0);
+    const step=Math.max(1,Math.floor(buffer.sampleRate/50));
+    const energy=[];
+    let peak=0;
+    for(let i=0;i<pcm.length;i+=step){
+        let sum=0,count=0;
+        for(let j=i;j<Math.min(pcm.length,i+step);j+=16){sum+=pcm[j]*pcm[j];count++;}
+        const rms=Math.sqrt(sum/(count||1));
+        energy.push(rms);
+        peak=Math.max(peak,rms);
+    }
+    const active=[];
+    for(let i=0;i<energy.length;i++) if(energy[i]>=Math.max(.004,peak*.045)) active.push(i);
+    const weights=words.map(w=>Math.max(1,w[0].replace(/[^\p{L}\p{N}]/gu,"").length)+2);
+    const total=weights.reduce((sum,w)=>sum+w,0);
+    let elapsed=0;
+    return weights.map(w=>{
+        elapsed+=w;
+        if(!active.length) return buffer.duration*elapsed/total;
+        const i=Math.min(active.length-1,Math.max(0,Math.ceil(active.length*elapsed/total)-1));
+        return Math.min(buffer.duration,(active[i]+1)*step/buffer.sampleRate);
+    });
+}
+function startMiaTranscript(utterance) {
+    const view=utterance.miaReply?.liveTranscript;
+    const raw=utterance.miaTranscriptFragment;
+    if(!view||!raw) return;
+    let segment=view.segment;
+    if(!segment || (segment.raw!==raw && segment.spoken!==utterance.text)){
+        const remaining=view.text.slice(view.cursor);
+        const clean=remaining.trimStart();
+        if(!clean.startsWith(raw))return;
+        const offset=view.cursor+remaining.length-clean.length;
+        const words=[...raw.matchAll(/\S+/g)];
+        segment=view.segment={raw,spoken:utterance.text,words,offset,end:offset+raw.length};
+    }
+    utterance.miaTranscriptSegment=segment;
+    const buffer=localVoiceSource?.buffer;
+    if(!buffer||!voiceContext||!Number.isFinite(utterance.miaAudioStarted))return;
+    if(!segment.times) segment.times=miaWordCompletionTimes(buffer,segment.words);
+    let n=0;
+    function tick(){
+        if(currentUtterance!==utterance || utterance.miaReply?.liveTranscript!==view)return;
+        const out=voiceContext.getOutputTimestamp?.().contextTime;
+        const now=out>0?out:voiceContext.currentTime-(voiceContext.outputLatency||voiceContext.baseLatency||0);
+        const elapsed=now-utterance.miaAudioStarted;
+        while(n<segment.words.length && elapsed>=segment.times[n]){
+            const word=segment.words[n++];
+            setMiaTranscriptEnd(view,segment.offset+word.index+word[0].length);
+        }
+        if(n<segment.words.length)requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+}
+function markMiaTranscriptBoundary(utterance,event) {
+    const view=utterance.miaReply?.liveTranscript, segment=utterance.miaTranscriptSegment;
+    if(!view||!segment||segment.times||event.name==="sentence"||event.charIndex<=0)return;
+    const spoken=utterance.text.slice(0,event.charIndex).trim();
+    const count=spoken ? spoken.split(/\s+/).length : 0;
+    const word=segment.words[Math.min(count,segment.words.length)-1];
+    if(word)setMiaTranscriptEnd(view,segment.offset+word.index+word[0].length);
+}
+function finishMiaTranscriptSegment(utterance) {
+    const view=utterance.miaReply?.liveTranscript, segment=utterance.miaTranscriptSegment;
+    if(!view||!segment||view.segment!==segment)return;
+    setMiaTranscriptEnd(view,segment.end);
+    view.cursor=segment.end;
+    view.segment=null;
 }
 function firstMiaVoiceCut(text) {
     if (text.length <= 110) return text.length;
@@ -2076,7 +2161,7 @@ function speak(content) {
     utterance.onstart = () => {
         if (currentUtterance !== utterance) return;
         miaLiveCaption(utterance.text);
-        updateMiaTranscript(utterance.miaReply, utterance.miaTranscriptFragment);
+        startMiaTranscript(utterance);
 
         if (utterance.text === greetingText) greetingStarted = true;
         voiceStart = performance.now();
@@ -2098,10 +2183,12 @@ function speak(content) {
         wordTime = performance.now();
 
         utterance.miaIndex = event.charIndex || 0;
+        markMiaTranscriptBoundary(utterance,event);
     };
 
     utterance.onend = () => {
         if (currentUtterance !== utterance) return;
+        finishMiaTranscriptSegment(utterance);
         closeBargeRecognition();
         lastSpokenAt = performance.now();
 
@@ -2256,6 +2343,7 @@ function handleVoiceCommand(text) {
         .test(command)
     ) {
 
+        updateMiaTranscript(spokenReply);
         streamQueue = [];
         voiceInterrupted = true;
         silenceMia();
@@ -2332,6 +2420,7 @@ function startListening() {
         const question = finalTranscript.trim().slice(0, 4000);
         if (voiceChoice?.ready) { handleSpokenChoice(question === transcript.trim().slice(0, 4000) ? question : ""); return; }
         if (!question || question !== transcript.trim().slice(0, 4000)) {
+            if(browserDialogue){webDraftNeedsConfirmation=true;refresh();}
             status("Transcription à confirmer. Vérifie le texte, puis appuie sur Envoyer.");
             return;
         }
@@ -2424,6 +2513,7 @@ function startListening() {
             voiceInterrupted = true;
             silenceMia();
             if (command) {
+                updateMiaTranscript(spokenReply);
                 transcript = finalTranscript = "";
                 byId("message").value = "";
                 requestRecognitionStop();
@@ -2582,6 +2672,8 @@ byId("composer").onsubmit = async event => {
     const question = input.value.trim();
 
     if (!question || busy || listening || voiceChoice) return;
+    webDraftNeedsConfirmation=false;
+    if(browserDialogue)refresh();
     if (liveVoice && (!networkAllowed || !navigator.onLine)) {
         input.value = "";
         if (handleVoiceCommand(question)) return;
@@ -2655,7 +2747,8 @@ byId("composer").onsubmit = async event => {
         const followVoice = Boolean(catalogEntry && byId("voice").checked && !voiceInterrupted && !preview);
         if (followVoice) {
             const bubble = addMessage("assistant", "Préparation de la voix…");
-            catalogEntry.liveTranscript = {text: answer, shown: 0, node: bubble.lastChild};
+            catalogEntry.liveTranscript = {text: answer, shown: 0, cursor: 0, node: bubble.lastChild};
+            allowMiaTranscriptRead(catalogEntry,bubble);
         } else if (preview) {
             preview.lastChild.textContent = answer;
             preview = null;
@@ -2710,6 +2803,7 @@ byId("composer").onsubmit = async event => {
    ========================================= */
 
 byId("mic").onclick = () => {
+    webMicPausedForEditing=false;
     if (liveVoice) {
         liveMicWanted = !liveMicReady;
         try { localStorage.setItem(micPreference, String(!liveMicWanted)); } catch {}
@@ -2794,6 +2888,7 @@ byId("reset").onclick = () => {
     if (busy) return;
 
     turnVersion++;
+    webDraftNeedsConfirmation=false;
 
     cancelVoiceSession();
     stopMicrophone();
@@ -2937,8 +3032,17 @@ if (!browserDialogue) {
     document.addEventListener("keydown", activateWelcome);
 }
 byId("message").addEventListener("focus", () => {
+    if (browserDialogue && session) webMicPausedForEditing=true;
     if (session || listening) stopMicrophone();
 });
+function restoreMicAfterClosingMessages(){
+    if(!browserDialogue || !webMicPausedForEditing || webMicUnavailable ||
+       webDraftNeedsConfirmation || document.hidden || byId("message").value.trim()) return;
+    webMicPausedForEditing=false;
+    session=true;
+    refresh();
+    startListening();
+}
 byId("message").value="";
 refresh();reportAvailability();
 /* Au chargement, Mia demande l'autorisation du microphone et commence à écouter.
@@ -4233,6 +4337,7 @@ main.mia-home.chat-hidden:not(.deck-open) #avatar:not(.mia-3d-active) .mia-fallb
   toggle.addEventListener("click",()=>{
     const opening=main.classList.contains("chat-hidden");
     setChatHidden(!opening);
+    if(!opening)restoreMicAfterClosingMessages();
     if(opening && document.documentElement.classList.contains("mia-web-first-view")){
       const messages=document.getElementById("conversation");
       if(messages) messages.scrollTop=messages.scrollHeight;
