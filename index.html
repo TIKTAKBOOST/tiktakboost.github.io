@@ -1727,11 +1727,15 @@ function prepareMiaVoiceForReply() {
     if (!canPrepareMiaVoiceAhead() || localVoiceWorker) return;
     try { getMiaVoiceWorker().postMessage({type:"prepare"}); } catch {}
 }
-async function prepareCachedMiaVoice() {
+async function prepareCachedMiaVoice(requireRuntimeCache = false) {
     if (!canPrepareMiaVoiceAhead() || localVoiceWorker || !globalThis.caches) return;
     // Le premier affichage ne force jamais le téléchargement du modèle vocal.
     const url = "https://huggingface.co/rhasspy/piper-voices/resolve/9642c3d66c983be64ac78d7c95eaa30aee17f638/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx";
     try {
+        if (requireRuntimeCache === true) {
+            const cacheName="mia-piper-runtime-ort122-v1";
+            if (!(await caches.has(cacheName)) || (await (await caches.open(cacheName)).keys()).length < 4) return;
+        }
         const hit = await caches.match(url,{cacheName:"mia-piper-siwis-9642c3d"});
         if (hit && canPrepareMiaVoiceAhead() && !localVoiceWorker) {
             getMiaVoiceWorker().postMessage({type:"prepare-cached"});
@@ -3144,6 +3148,9 @@ const bootMia = () => {
     if (visualMiaBubble) return;
     preloadModel();
     void activateMicrophoneOnArrival();
+    // Laisser le premier affichage se faire. Ne rien télécharger de lourd
+    // en parallèle du visage si cette voix n’est pas déjà prête dans le cache.
+    if (browserDialogue) requestAnimationFrame(() => requestAnimationFrame(() => void prepareCachedMiaVoice(true)));
 };
 if (browserDialogue) document.addEventListener("DOMContentLoaded", bootMia, {once:true});
 else window.addEventListener("load", bootMia, {once:true});
