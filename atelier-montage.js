@@ -703,7 +703,8 @@
         const caption = String(action.caption || "").trim().slice(0,240);
         const duration = Number(action.duration);
         if (!title || !Number.isFinite(duration) || duration < .3 || duration > 20) throw new Error("Carton titre invalide.");
-        draft.push({id:uniqueId(),kind:"title",name:title,title,caption,duration,color:"#152640",filter:"none",fit:"contain",transition:"fade"});
+        const card = {id:uniqueId(),kind:"title",name:title,title,caption,duration,color:"#152640",filter:"none",fit:"contain",transition:"fade",_aiPosition:action.position === "beginning" ? "beginning" : "end"};
+        if (card._aiPosition === "beginning") draft.unshift(card); else draft.push(card);
         continue;
       }
       if (action.type === "set_output") {
@@ -719,10 +720,14 @@
         continue;
       }
       if (action.type === "reorder") {
-        if (!Array.isArray(action.ids) || action.ids.length !== draft.length || new Set(action.ids).size !== draft.length) throw new Error("L’ordre proposé ne correspond pas à tous les plans du montage.");
-        const byId = new Map(draft.map(scene => [scene.id,scene]));
+        if (!Array.isArray(action.ids) || action.ids.length !== sceneList.length || new Set(action.ids).size !== sceneList.length) throw new Error("L’ordre proposé ne correspond pas à tous les plans du montage.");
+        const originalIds = new Set(sceneList.map(scene=>scene.id));
+        const byId = new Map(draft.filter(scene=>originalIds.has(scene.id)).map(scene => [scene.id,scene]));
         if (action.ids.some(id => !byId.has(id))) throw new Error("Mia a référencé un plan absent du projet.");
-        draft.splice(0,draft.length,...action.ids.map(id=>byId.get(id)));
+        const added = draft.filter(scene=>!originalIds.has(scene.id));
+        const beginning = added.filter(scene=>scene._aiPosition==="beginning");
+        const ending = added.filter(scene=>scene._aiPosition!=="beginning");
+        draft.splice(0,draft.length,...beginning,...action.ids.map(id=>byId.get(id)),...ending);
         continue;
       }
       const scene = draft.find(item => item.id === action.id);
@@ -756,7 +761,7 @@
     $("music-volume").value = String(nextVolume);
     $("music-volume-value").textContent = nextVolume + "%";
     if (soundtrack) soundtrack.element.volume = nextVolume / 100;
-    selected = Math.min(selected,sceneList.length-1);
+    selected = selected < 0 && sceneList.length ? 0 : Math.min(selected,sceneList.length-1);
     setCanvasSize();
     renderTimeline();
     updateReadout(Math.min(totalDuration(),Number($("playhead").value)||0));
