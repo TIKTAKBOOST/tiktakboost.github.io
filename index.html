@@ -2773,9 +2773,26 @@ byId("composer").onsubmit = async event => {
 
     const question = input.value.trim();
 
-    if (!question || busy || listening || voiceChoice) return;
+    if (!question) return;
     const instantSafety = immediateSafetyResponse(question);
     if (instantSafety) {
+        turnVersion++;
+        if (pending) {
+            const interruptedRequest = pending;
+            pending = null;
+            clearTimeout(responseTimer);
+            engine?.terminate();
+            engine = null;
+            ready = false;
+            loading = false;
+            interruptedRequest.reject(new Error("Réponse remplacée par une consigne de sécurité."));
+        }
+        busy = false;
+        if (preview) {
+            preview.lastChild.textContent = "Réponse interrompue par une consigne de sécurité.";
+            preview = null;
+        }
+        incomingCatalogEntry = null;
         webDraftNeedsConfirmation = false;
         input.value = "";
         addMessage("user", question);
@@ -2799,6 +2816,7 @@ byId("composer").onsubmit = async event => {
         }
         return;
     }
+    if (busy || listening || voiceChoice) return;
     webDraftNeedsConfirmation=false;
     if(browserDialogue)refresh();
     if (liveVoice && (!networkAllowed || !navigator.onLine)) {
@@ -2896,6 +2914,7 @@ byId("composer").onsubmit = async event => {
 
     } catch (error) {
 
+        if (version !== turnVersion) return;
         console.error(error);
         if (catalogEntry) { catalogEntry.state = "À reprendre"; renderVoiceCatalog(); }
         streamQueue = []; silenceMia();
