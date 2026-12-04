@@ -1141,18 +1141,35 @@ function createEngine() {
 
     if (engine) return;
 
-    engine = new Worker("./moteur.js?v=mia20261201-web3", {type:"module"});
+    engine = new Worker("./moteur.js?v=mia20261205-stream1", {type:"module"});
 
     engine.onmessage = ({ data }) => {
         if (data.type === "status") { status(data.message); return; }
         if (data.type === "partial" && pending) {
-            if (!preview) { addMessage("assistant", ""); preview = byId("conversation").lastElementChild; preview.append(document.createTextNode("")); }
-            preview.lastChild.textContent = data.text;
+            if (!preview) {
+                preview = addMessage("assistant", "");
+                if (browserDialogue && spokenReply) {
+                    spokenReply.liveTranscript = {
+                        text: "",
+                        shown: 0,
+                        cursor: 0,
+                        node: preview.lastChild
+                    };
+                }
+            }
+            const transcript = spokenReply?.liveTranscript;
+            if (transcript && byId("voice").checked && !voiceInterrupted) {
+                transcript.text = data.text;
+            } else {
+                preview.lastChild.textContent = data.text;
+            }
             byId("conversation").scrollTop = byId("conversation").scrollHeight;
             const rest = data.text.slice(spoken.length);
-            const match = rest.match(/^[\s\S]*?[.!?](?=\s)/);
-            if (false && match && byId("voice").checked && !voiceInterrupted) {
-                spoken += match[0]; streamQueue.push(match[0].trim()); playStream();
+            const match = rest.match(/^[\\s\\S]*?[.!?…](?=\\s|$)/);
+            if (match && byId("voice").checked && !voiceInterrupted) {
+                spoken += match[0];
+                streamQueue.push(match[0].trim());
+                playStream();
             }
             return;
         }
@@ -1842,7 +1859,7 @@ function submitCatalogQuestion(entry) {
 }
 function finishCatalogReply() {
     if (!browserDialogue) return false;
-    if (spokenReply) {
+    if (spokenReply && !busy) {
         updateMiaTranscript(spokenReply);
         spokenReply.state = "Répondue";
         spokenReply = null;
@@ -2782,6 +2799,7 @@ byId("composer").onsubmit = async event => {
     silenceMia();
 
     preview = null; spoken = ""; streamQueue = []; voiceInterrupted = false;
+    spokenReply = catalogEntry || null;
     addMessage("user", question);
 
     status("Mia réfléchit…");
@@ -2805,11 +2823,18 @@ byId("composer").onsubmit = async event => {
         if (liveVoice) miaLiveCaption(answer);
         const followVoice = Boolean(catalogEntry && byId("voice").checked && !voiceInterrupted && !preview);
         if (followVoice) {
-            const bubble = addMessage("assistant", "Préparation de la voix…");
+            const bubble = addMessage("assistant", "");
             catalogEntry.liveTranscript = {text: answer, shown: 0, cursor: 0, node: bubble.lastChild};
             allowMiaTranscriptRead(catalogEntry,bubble);
         } else if (preview) {
-            preview.lastChild.textContent = answer;
+            const transcript = catalogEntry?.liveTranscript;
+            if (transcript && byId("voice").checked && !voiceInterrupted) {
+                transcript.text = answer;
+                allowMiaTranscriptRead(catalogEntry, preview);
+            } else {
+                preview.lastChild.textContent = answer;
+                if (transcript) updateMiaTranscript(catalogEntry);
+            }
             preview = null;
         } else {
             addMessage("assistant", answer);
