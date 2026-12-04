@@ -1165,7 +1165,7 @@ function createEngine() {
             }
             byId("conversation").scrollTop = byId("conversation").scrollHeight;
             const rest = data.text.slice(spoken.length);
-            const match = rest.match(/^[\\s\\S]*?[.!?…](?=\\s|$)/);
+            const match = rest.match(/^[\s\S]*?[.!?…](?=\s|$)/);
             if (match && byId("voice").checked && !voiceInterrupted) {
                 spoken += match[0];
                 streamQueue.push(match[0].trim());
