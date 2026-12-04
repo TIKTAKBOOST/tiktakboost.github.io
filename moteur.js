@@ -31,10 +31,10 @@ self.onmessage=async ({data})=>{
    let buffer = "";
    let answer = "";
    const consume = block => {
-     const data = block.split(/\\r?\\n/)
+     const data = block.split(/\r?\n/)
        .filter(line => line.startsWith("data:"))
        .map(line => line.slice(5).trimStart())
-       .join("\\n");
+       .join("\n");
      if (!data || data === "[DONE]") return;
      let item;
      try { item = JSON.parse(data); } catch { return; }
@@ -47,7 +47,7 @@ self.onmessage=async ({data})=>{
    while (true) {
      const {value, done} = await reader.read();
      buffer += decoder.decode(value || new Uint8Array(), {stream:!done});
-     const blocks = buffer.split(/\\r?\\n\\r?\\n/);
+     const blocks = buffer.split(/\r?\n\r?\n/);
      buffer = blocks.pop() || "";
      for (const block of blocks) consume(block);
      if (done) break;
