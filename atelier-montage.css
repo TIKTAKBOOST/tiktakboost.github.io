@@ -82,3 +82,62 @@
 #export-final{scroll-margin-top:20px;border-color:#61834c;background:linear-gradient(145deg,#182637,#101826)}
 #export-final h3{font-size:1.25rem;margin:.2rem 0}
 @media(max-width:680px){.studio-flow{grid-template-columns:1fr;gap:8px}.studio-flow a{padding:12px 14px}.copilot-heading{align-items:center}.production-studio>.studio-intro{font-size:.98rem}}
+
+/* Timeline de montage visuelle */
+#montage .montage-grid{grid-template-columns:minmax(0,1fr)}
+#montage .montage-grid>.montage-panel:first-child{width:100%}
+#montage .preview-wrap{aspect-ratio:16/9;min-height:180px;max-height:72vh}
+#montage #montage-canvas{max-height:68vh}
+#montage .media-bin-wrap{margin:18px 0 8px}
+#montage .media-bin{display:flex;gap:10px;overflow-x:auto;padding:5px 2px 12px;scrollbar-color:#506985 #111b2b}
+#montage .media-bin-card{flex:0 0 174px;display:grid;grid-template-rows:90px auto auto;gap:5px;text-align:left;padding:7px;overflow:hidden;background:#111b2b}
+#montage .media-bin-thumb{display:flex;overflow:hidden;border-radius:7px;background:#0a111c}
+#montage .media-bin-thumb img{min-width:0;flex:1 1 25%;width:0;height:90px;object-fit:cover}
+#montage .media-bin-thumb.thumbnail-empty{display:grid;place-items:center;color:#8ba1bc;font-weight:800;letter-spacing:.1em}
+#montage .media-bin-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.84rem;font-weight:700}
+#montage .media-bin-meta,#montage .media-bin-empty{font-size:.76rem;color:#aebdd0;margin:0}
+#montage .timeline-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;color:#cbd6e8;font-size:.9rem}
+#montage .timeline-controls input{width:min(270px,48vw);accent-color:#b8f46e}
+#montage #timeline-scale-readout{font-variant-numeric:tabular-nums;color:#9fe6ff;min-width:54px}
+#montage .timeline-controls #timeline-split{margin-left:auto;background:#b8f46e;color:#132017;border:0;font-weight:800}
+#montage .timeline-viewport{width:100%;overflow:auto;overscroll-behavior-x:contain;border:1px solid #354760;border-radius:12px;background:#0b111c;scrollbar-color:#536b88 #0b111c}
+#montage .timeline-track{position:relative;display:block;min-width:100%;padding:0 0 8px;background:linear-gradient(180deg,#0d1522,#111a29);--timeline-content-width:800px}
+#montage .timeline-ruler{position:relative;height:30px;margin-left:92px;border-bottom:1px solid #3b4b65;background:repeating-linear-gradient(90deg,transparent 0,transparent 43px,#1c2a3d 44px)}
+#montage .ruler-tick{position:absolute;top:0;height:30px;border-left:1px solid #607793;color:#b9c9dc;font-size:.7rem;padding-left:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#montage .timeline-lanes{position:relative}
+#montage .timeline-lane{display:grid;grid-template-columns:92px var(--timeline-content-width);min-height:90px;border-bottom:1px solid #26364b}
+#montage .track-label{position:sticky;left:0;z-index:3;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;background:#141f30;border-right:1px solid #3b4b65;color:#9fe6ff;font-size:.7rem;font-weight:850;letter-spacing:.07em}
+#montage .timeline-content{position:relative;width:var(--timeline-content-width);min-height:90px;background-image:repeating-linear-gradient(90deg,transparent 0,transparent 43px,#1c2a3d 44px)}
+#montage .video-track{display:flex;align-items:stretch;overflow:hidden}
+#montage .timeline-clip{position:relative;flex:0 0 auto;min-width:0;height:82px;margin:4px 1px;padding:0;border:1px solid #66809c;border-radius:7px;overflow:hidden;background:#17263b;cursor:grab}
+#montage .timeline-clip:active{cursor:grabbing}
+#montage .timeline-clip.selected{border:2px solid #b8f46e;box-shadow:inset 0 0 0 1px #b8f46e}
+#montage .timeline-clip.drop-target{outline:2px solid #9fe6ff;outline-offset:-3px}
+#montage .clip-filmstrip{display:flex;width:100%;height:100%;overflow:hidden}
+#montage .clip-filmstrip img{flex:1 1 0;min-width:0;width:0;height:100%;object-fit:cover}
+#montage .clip-filmstrip.thumbnail-empty{display:grid;place-items:center;color:#c1d2e7;font-size:.72rem;font-weight:800;letter-spacing:.12em;background:linear-gradient(140deg,#314a66,#15263c)}
+#montage .clip-overlay{position:absolute;inset:auto 0 0;display:flex;align-items:end;justify-content:space-between;gap:5px;padding:15px 6px 5px;background:linear-gradient(transparent,#07101be8);color:white;font-size:.68rem}
+#montage .clip-overlay strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#montage .clip-overlay span{flex:none;color:#b8f46e;font-variant-numeric:tabular-nums}
+#montage .audio-lane{min-height:58px}
+#montage .audio-track{min-height:48px}
+#montage .audio-clip{position:absolute;top:7px;height:34px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:1px solid #75b985;border-radius:6px;padding:6px 8px;background:repeating-linear-gradient(135deg,#214735,#214735 8px,#1b3d2e 8px,#1b3d2e 16px);color:#e4ffdf;font-size:.75rem}
+#montage .audio-clip.audio-repeat{border-style:dashed}
+#montage .audio-empty{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;padding:8px;color:#8395ab;font-size:.78rem}
+#montage .timeline-playhead{position:absolute;z-index:5;top:29px;bottom:7px;width:2px;background:#ff6b73;box-shadow:0 0 8px #ff6b73;pointer-events:none}
+#montage .timeline-playhead:before{content:"";position:absolute;top:-2px;left:-5px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid #ff6b73}
+#montage .music-row{padding:10px 12px;border:1px solid #3b4b65;border-radius:10px;background:#111b2b}
+#montage .clip-actions{margin-top:12px}
+#montage #selected-label{margin:.25rem 0}
+#montage .timeline-empty{display:grid;place-items:center;min-height:82px;width:100%;border:1px dashed #536a88;border-radius:7px;color:#aebdd0;padding:12px;font-size:.85rem}
+@media(max-width:600px){
+ #montage .media-bin-card{flex-basis:148px;grid-template-rows:76px auto auto}
+ #montage .media-bin-thumb img{height:76px}
+ #montage .timeline-lane{grid-template-columns:68px var(--timeline-content-width)}
+ #montage .timeline-ruler{margin-left:68px}
+ #montage .timeline-playhead{left:68px}
+ #montage .track-label{font-size:.61rem;padding:4px}
+ #montage .timeline-controls{gap:7px}
+ #montage .timeline-controls #timeline-split{margin-left:0;flex:1 1 100%}
+ #montage .timeline-clip{height:74px}
+}
