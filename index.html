@@ -411,8 +411,14 @@ body{background:radial-gradient(ellipse at 30% 35%,#172b4c 0,transparent 45%),#0
 @media(min-width:761px){html,body{min-height:100%;overflow-x:hidden}.mia-home{height:calc(100svh - 115px);min-height:0;overflow:hidden}.mia-home #avatar{height:100%;min-height:0}.mia-home .studio{height:100%;min-height:0;max-height:none}.mia-home aside{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186/build/three.module.js/+esm","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186/examples/jsm/","talkinghead":"https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/modules/talkinghead.mjs"}}</script>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/modules/talkinghead.mjs" crossorigin>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186/build/three.module.js/+esm" crossorigin>
+<script>
+if(document.documentElement.classList.contains('mia-web-first-view')){
+  const preload3D=document.createElement('link');
+  preload3D.rel='modulepreload';
+  preload3D.href='/mia-3d-bundle-v1.mjs';
+  document.head.append(preload3D);
+}
+</script>
 <style id="mia-live-stage-layout">
 /* Plateau de direct : décor derrière l'avatar, sans toucher au moteur vocal ou 3D. */
 #avatar{isolation:isolate;background:radial-gradient(ellipse at 50% 42%,#29466b 0%,#14233c 44%,#070b16 85%)!important}
@@ -633,7 +639,7 @@ header>a:first-child:not(.brand)::before{content:"";display:inline-block;width:4
             <div class="mia-cockpit-wheel"></div>
             <div class="mia-cockpit-console"></div>
         </div>
-        <div id="mia-3d-status" class="mia-3d-status" role="status" aria-live="polite"><span id="mia-3d-status-text">Mia se prépare…</span><progress id="mia-3d-progress" max="100"></progress><span id="mia-3d-percent">Chargement du modèle…</span></div>
+        <div id="mia-3d-status" class="mia-3d-status"><span id="mia-3d-status-text" role="status" aria-live="polite">Mia se prépare…</span><progress id="mia-3d-progress" max="100"></progress><span id="mia-3d-percent">Chargement du modèle…</span><div id="mia-load-screen"><span>Chargement de Mia…</span><span id="mia-load-clock" aria-hidden="true">0 s</span></div></div>
     </div>
 
     <button id="mia-voice-stop-compact" type="button" aria-label="Couper la parole de Mia" title="Couper la parole de Mia" hidden><span aria-hidden="true">■</span></button>
@@ -1577,6 +1583,27 @@ function playMiaBuffer(utterance, buffer, offset = 0) {
     if (utterance.miaReply) utterance.miaReply.voiceEngine = "piper";
     utterance.onstart();
 }
+function getMiaVoiceWorker() {
+    if (!localVoiceWorker) {
+        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-timing2" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
+        localVoiceWorker.onmessage = ({ data }) => {
+            if (localVoiceJob && data?.id === localVoiceJob.id) localVoiceJob.receive(data);
+        };
+        localVoiceWorker.onerror = () => {
+            if (localVoiceJob) localVoiceJob.fail();
+            else { localVoiceWorker?.terminate(); localVoiceWorker = undefined; }
+        };
+    }
+    return localVoiceWorker;
+}
+function prepareMiaVoiceForReply() {
+    // Ne rien télécharger à l'ouverture. Commencer en parallèle du serveur,
+    // uniquement pour la première réponse parlée du navigateur.
+    if (!browserDialogue || !canUseLocalVoice || visualMiaBubble || localVoiceWorker ||
+        !navigator.onLine || !byId("voice").checked || navigator.connection?.saveData ||
+        /^(slow-)?2g$/.test(navigator.connection?.effectiveType || "")) return;
+    try { getMiaVoiceWorker().postMessage({type:"prepare"}); } catch {}
+}
 function playLocalMiaVoice(utterance, fallback) {
     const cached = resumedAudio;
     resumedAudio = null;
@@ -1594,13 +1621,7 @@ function playLocalMiaVoice(utterance, fallback) {
         fallback();
     }
     try {
-        if (!localVoiceWorker) {
-            localVoiceWorker = new Worker("./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
-            localVoiceWorker.onmessage = ({ data }) => {
-                if (data?.id === localVoiceJob?.id) localVoiceJob.receive(data);
-            };
-            localVoiceWorker.onerror = () => localVoiceJob?.fail();
-        }
+        getMiaVoiceWorker();
         localVoiceJob = {id, fail, timer: setTimeout(fail, 90000), receive(message) {
             if (currentUtterance !== utterance) return;
             if (message.error || !(message.audio instanceof Float32Array) || !message.audio.length) { fail(); return; }
@@ -2573,7 +2594,9 @@ byId("composer").onsubmit = async event => {
         const documentText = attachedText;
         const prompt = documentText ? question + "\n\nTexte à transformer :\n" + documentText : question;
         if (documentText && prompt.length > 3000) throw Error("Raccourcis la consigne ou le texte joint.");
-        const answer = await answerQuestion(prompt);
+        const reply = answerQuestion(prompt);
+        prepareMiaVoiceForReply();
+        const answer = await reply;
         if (!guestMode) history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:answer}];
         saveHistory();
         if (documentText) { attachedText = ""; byId("attachment-info").textContent = ""; }
@@ -3033,6 +3056,15 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
   const progress=document.getElementById('mia-3d-progress');
   const percent=document.getElementById('mia-3d-percent');
   if(!root||!host)return;
+  const loadClock=document.getElementById('mia-load-clock');
+  const useClock=browserDialogue && !visualMiaBubble && loadClock;
+  const startedAt=performance.now();
+  function showLoadTime(){
+    const elapsed=Math.floor((performance.now()-startedAt)/1000);
+    loadClock.textContent=elapsed+' s';
+  }
+  if(useClock) showLoadTime();
+  const clockTimer=useClock ? setInterval(showLoadTime,250) : null;
   let modelObjectUrl='';
   const loading=(message,value=null)=>{
     if(label) label.hidden=false;
@@ -3065,7 +3097,7 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
     return blob;
   }
   try{
-    const [{TalkingHead},blob]=await Promise.all([import('talkinghead'),downloadAvatar()]);
+    const [{TalkingHead},blob]=await Promise.all([(!browserDialogue ? import('talkinghead') : import('/mia-3d-bundle-v1.mjs').catch(() => import('talkinghead'))),downloadAvatar()]);
     modelObjectUrl=URL.createObjectURL(blob);
     loading('Mia met sa scène 3D en place…');
     const head=new TalkingHead(host,{cameraView:'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr'],lightAmbientColor:0xffe5d7,lightAmbientIntensity:1.35,lightDirectColor:0xffd3bd,lightDirectIntensity:13,lightDirectPhi:0.1,lightDirectTheta:2});
@@ -3115,7 +3147,7 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
     if(percent) percent.textContent='Réessaie en actualisant la page.';
     if(progress) progress.hidden=true;
     console.warn('Avatar 3D indisponible :',error);
-  }
+  }finally{if(clockTimer!==null)clearInterval(clockTimer);}
 })();
 </script>
 
@@ -4236,6 +4268,19 @@ body.mia-android-app main.mia-home #chat-toggle .chat-toggle-icon{writing-mode:v
  body.mia-android-app .site-header{height:42px!important;min-height:42px!important;flex-basis:42px!important}
  body.mia-android-app main.mia-home:not(.deck-open)>.studio{top:48px!important}
 }
+</style>
+<style id="mia-web-load-clock-css">
+#mia-load-screen{display:none}
+html.mia-web-first-view body:not(.mia-bubble) #avatar:not(.mia-3d-active):not(.mia-3d-error) #mia-3d-preview{visibility:hidden}
+html.mia-web-first-view body:not(.mia-bubble) #avatar:not(.mia-3d-active):not(.mia-3d-error) #mia-3d-status{
+ display:flex!important;top:50%!important;bottom:auto!important;left:50%!important;transform:translate(-50%,-50%)!important;
+ z-index:12!important;max-width:calc(100% - 32px);width:min(270px,calc(100% - 32px));padding:16px!important
+}
+html.mia-web-first-view body:not(.mia-bubble) #avatar:not(.mia-3d-active):not(.mia-3d-error) #mia-load-screen{
+ display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;order:-1
+}
+#mia-load-clock{flex:none;font-variant-numeric:tabular-nums;color:#e3defc}
+html.mia-web-first-view body:not(.mia-bubble) #avatar:not(.mia-3d-active):not(.mia-3d-error) #mia-3d-percent{display:none}
 </style>
 </body>
 </html>

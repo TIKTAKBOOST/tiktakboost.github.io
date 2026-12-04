@@ -55,6 +55,10 @@ async function phonemize(text, model) {
 }
 let queue = Promise.resolve();
 self.addEventListener("message", event => {
+    if (event.data?.type === "prepare") {
+        void loadModel().catch(() => {});
+        return;
+    }
     const {id, text} = event.data || {};
     if (!Number.isSafeInteger(id) || typeof text !== "string" || !text.trim() || text.length > 300) return;
     queue = queue.then(async () => {
