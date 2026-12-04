@@ -1431,6 +1431,7 @@ function addMessage(role, content) {
 
     byId("conversation").scrollTop =
         byId("conversation").scrollHeight;
+    return bubble;
 }
 
 /* =========================================
@@ -1501,6 +1502,24 @@ function animateLips(utterance, isCurrent = () => currentUtterance === utterance
 let miaSpeechWatchdog = null;
 let miaSpeechRetry = 0;
 let miaSpeechTimer = null;
+// Le texte suit le passage réellement commencé, et non le temps de calcul.
+function updateMiaTranscript(entry, fragment = null) {
+    const view = entry?.liveTranscript;
+    if (!view) return;
+    let end = view.text.length;
+    if (fragment !== null) {
+        const remaining = view.text.slice(view.shown);
+        const clean = remaining.trimStart();
+        if (!clean.startsWith(fragment)) return; // Reprise d’un passage déjà affiché.
+        end = view.shown + remaining.length - clean.length + fragment.length;
+    }
+    const log = byId("conversation");
+    const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop < 36;
+    view.shown = end;
+    view.node.textContent = view.text.slice(0, end);
+    if (nearBottom) log.scrollTop = log.scrollHeight;
+    if (fragment === null) delete entry.liveTranscript;
+}
 function firstMiaVoiceCut(text) {
     if (text.length <= 110) return text.length;
     const head = text.slice(0, 145);
@@ -1732,6 +1751,7 @@ function submitCatalogQuestion(entry) {
 function finishCatalogReply() {
     if (!browserDialogue) return false;
     if (spokenReply) {
+        updateMiaTranscript(spokenReply);
         spokenReply.state = "Répondue";
         spokenReply = null;
         renderVoiceCatalog();
@@ -1932,6 +1952,7 @@ function startBargeRecognition(utterance) {
         const credibleInterim = !final && (novel.size >= 2 ||
             (addressed && novel.size >= 1) || (novel.size >= 1 && sharedInterim));
         if (!voiceChoice && stop && (final || (credibleInterim && sharedInterim))) {
+            updateMiaTranscript(spokenReply);
             streamQueue = [];
             voiceInterrupted = true;
             silenceMia();
@@ -2036,6 +2057,7 @@ function speak(content) {
     utterance.pitch = 1.0;
     utterance.volume = 1;
     utterance.miaReply = browserDialogue ? spokenReply : null;
+    utterance.miaTranscriptFragment = content;
 
     currentUtterance = utterance;
     if (!nativeVoice) byId("mia-voice-stop-compact").hidden = false;
@@ -2054,6 +2076,7 @@ function speak(content) {
     utterance.onstart = () => {
         if (currentUtterance !== utterance) return;
         miaLiveCaption(utterance.text);
+        updateMiaTranscript(utterance.miaReply, utterance.miaTranscriptFragment);
 
         if (utterance.text === greetingText) greetingStarted = true;
         voiceStart = performance.now();
@@ -2115,6 +2138,7 @@ function speak(content) {
         streamQueue = [];
         miaSpeechRetry = 0;
         if (utterance.text === greetingText) greetingStarted = false;
+        updateMiaTranscript(utterance.miaReply);
         status("Lecture vocale interrompue (" + error + "). La réponse reste affichée.");
         scheduleListening();
     }
@@ -2628,7 +2652,16 @@ byId("composer").onsubmit = async event => {
 
         if (catalogEntry) spokenReply = catalogEntry;
         if (liveVoice) miaLiveCaption(answer);
-        if (preview) { preview.lastChild.textContent = answer; preview = null; } else addMessage("assistant", answer);
+        const followVoice = Boolean(catalogEntry && byId("voice").checked && !voiceInterrupted && !preview);
+        if (followVoice) {
+            const bubble = addMessage("assistant", "Préparation de la voix…");
+            catalogEntry.liveTranscript = {text: answer, shown: 0, node: bubble.lastChild};
+        } else if (preview) {
+            preview.lastChild.textContent = answer;
+            preview = null;
+        } else {
+            addMessage("assistant", answer);
+        }
 
         busy = false;
 
@@ -2694,6 +2727,7 @@ byId("mic").onclick = () => {
     // Un appui sur le micro pendant que Mia parle interrompt la lecture,
     // sans désactiver la session vocale.
     if (session && currentUtterance) {
+        updateMiaTranscript(spokenReply);
         streamQueue = [];
         voiceInterrupted = true;
         silenceMia();
@@ -2726,6 +2760,7 @@ byId("mic").onclick = () => {
 byId("voice").onchange = () => {
 
     if (!byId("voice").checked) {
+        updateMiaTranscript(spokenReply);
         streamQueue = []; voiceInterrupted = true;
         silenceMia();
 
@@ -2734,6 +2769,7 @@ byId("voice").onchange = () => {
 };
 
 byId("stop-voice").onclick = byId("mia-voice-stop-compact").onclick = () => {
+    updateMiaTranscript(spokenReply);
     streamQueue = []; voiceInterrupted = true;
 
     silenceMia();
@@ -2744,6 +2780,7 @@ byId("stop-voice").onclick = byId("mia-voice-stop-compact").onclick = () => {
 // Raccourci d'interruption : Échap coupe immédiatement la lecture,
 document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || (!currentUtterance && !streamQueue.length)) return;
+    updateMiaTranscript(spokenReply);
     streamQueue = [];
     voiceInterrupted = true;
     silenceMia();
