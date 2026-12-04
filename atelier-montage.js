@@ -217,6 +217,40 @@
     $("scene-transition").value = scene.transition || "cut";
   }
 
+  let timelineTrim = null;
+  function startTimelineTrim(event,index,edge,handle) {
+    const scene=sceneList[index];
+    if(playing||!scene||scene.kind!=="video"||event.button!==undefined&&event.button!==0)return;
+    event.preventDefault();event.stopPropagation();
+    timelineTrim={index,edge,startX:event.clientX,sourceStart:scene.start,sourceEnd:scene.end,handle};
+    handle.setPointerCapture?.(event.pointerId);
+  }
+  function moveTimelineTrim(event) {
+    if(!timelineTrim)return;
+    const state=timelineTrim,scene=sceneList[state.index];
+    if(!scene)return;
+    const delta=(event.clientX-state.startX)/timelineScale;
+    if(state.edge==="start")scene.start=Math.max(0,Math.min(state.sourceEnd-.12,state.sourceStart+delta));
+    else scene.end=Math.min(scene.media.duration,Math.max(state.sourceStart+.12,state.sourceEnd+delta));
+    const card=videoTrack.querySelectorAll(".timeline-clip")[state.index];
+    if(card)card.style.width=Math.max(46,sceneDuration(scene)*timelineScale)+"px";
+    if(selected===state.index){
+      $("scene-start").value=scene.start.toFixed(2);
+      $("scene-end").value=scene.end.toFixed(2);
+    }
+    const playhead=Number($("playhead").value)||0;
+    drawAtTime(playhead);
+    $("time-readout").textContent=timeLabel(playhead)+" / "+timeLabel(totalDuration());
+  }
+  function endTimelineTrim() {
+    if(!timelineTrim)return;
+    const index=timelineTrim.index;timelineTrim=null;
+    renderTimeline();
+    const at=Math.min(totalDuration(),timeAtIndex(index));
+    $("playhead").value=String(at);drawAtTime(at);updateReadout(at);
+    say("Rognage appliqué : les points d’entrée et de sortie du clip ont été modifiés.");
+  }
+
   function renderTimeline() {
     const total = totalDuration();
     const labelWidth = timelineLabelWidth();
@@ -246,7 +280,13 @@
         const label = document.createElement("div"); label.className = "clip-overlay";
         const title=document.createElement("strong");title.textContent=String(index+1).padStart(2,"0")+" · "+scene.name;
         const meta=document.createElement("span");meta.textContent=sceneDuration(scene).toFixed(1)+" s";
-        label.append(title,meta);card.append(filmstrip,label);
+        label.append(title,meta);
+        const leftHandle=document.createElement("button");leftHandle.type="button";leftHandle.className="trim-handle trim-left";leftHandle.title="Rogner le début du plan";leftHandle.setAttribute("aria-label","Rogner le début de "+scene.name);
+        const rightHandle=document.createElement("button");rightHandle.type="button";rightHandle.className="trim-handle trim-right";rightHandle.title=scene.kind==="video"?"Rogner la fin du plan":"Modifier la durée";rightHandle.setAttribute("aria-label","Rogner la fin de "+scene.name);
+        if(scene.kind==="video")leftHandle.addEventListener("pointerdown",event=>startTimelineTrim(event,index,"start",leftHandle));
+        else leftHandle.hidden=true;
+        if(scene.kind==="video")rightHandle.addEventListener("pointerdown",event=>startTimelineTrim(event,index,"end",rightHandle));
+        card.append(filmstrip,label,leftHandle,rightHandle);
         card.addEventListener("click",()=>{selected=index;const at=timeAtIndex(index);$("playhead").value=String(at);drawAtTime(at);updateReadout(at);fillInspector();renderTimeline();});
         card.addEventListener("dragstart",event=>{event.dataTransfer.setData("text/plain",String(index));event.dataTransfer.effectAllowed="move";});
         card.addEventListener("dragover",event=>{event.preventDefault();card.classList.add("drop-target");});
@@ -808,6 +848,9 @@
   timelineRuler.addEventListener("pointermove", event => {
     if (timelineScrubbing) seekTimelineAt(event.clientX, videoTrack);
   });
+  window.addEventListener("pointermove",moveTimelineTrim);
+  window.addEventListener("pointerup",endTimelineTrim);
+  window.addEventListener("pointercancel",endTimelineTrim);
   timelineRuler.addEventListener("pointerup", () => { timelineScrubbing = false; });
   timelineRuler.addEventListener("pointercancel", () => { timelineScrubbing = false; });
   for (const surface of [videoTrack, audioTrack]) {
