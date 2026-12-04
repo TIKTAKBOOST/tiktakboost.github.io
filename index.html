@@ -2113,7 +2113,7 @@ function handleVoiceCommand(text) {
 function startListening() {
 
     if (!session || busy || recognition || currentUtterance || streamQueue.length || !SpeechRecognition || (voiceChoice && !voiceChoice.ready)) return;
-    if (performance.now() - lastSpokenAt < 1200 ||
+    if (((!browserDialogue || lastSpokenAt > 0) && performance.now() - lastSpokenAt < 1200) ||
         (!nativeVoice && Boolean(globalThis.speechSynthesis?.speaking))) {
         scheduleListening();
         return;
@@ -2130,6 +2130,7 @@ function startListening() {
     let pauseTimer = null;
     let stopTimer = null;
     let stopping = false;
+    let speechEnded = false;
     let transcript = "";
     let finalTranscript = "";
 
@@ -2161,19 +2162,26 @@ function startListening() {
         byId("composer").requestSubmit();
     }
 
+    function hasCompleteTranscript() {
+        return Boolean(transcript.trim()) && transcript.trim() === finalTranscript.trim();
+    }
     function requestRecognitionStop() {
         if (recognition !== rec || stopping) return;
         stopping = true;
         // Mobile peut ne jamais émettre l’événement onend.
-        stopTimer = setTimeout(() => finishRecognition(true), 900);
+        const confirmed = browserDialogue && !voiceChoice && hasCompleteTranscript();
+        stopTimer = setTimeout(() => finishRecognition(true), confirmed ? 420 : 900);
         try { rec.stop(); } catch { finishRecognition(true); }
     }
 
     function endAfterPause() {
         clearTimeout(pauseTimer);
+        // Un résultat provisoire garde le délai long et n’est jamais envoyé tout seul.
+        const confirmed = browserDialogue && !voiceChoice && hasCompleteTranscript();
+        const delay = confirmed ? (speechEnded ? 260 : 800) : SILENCE_DELAY;
         if (!stopping) pauseTimer = setTimeout(() => {
             if (transcript.trim()) requestRecognitionStop();
-        }, SILENCE_DELAY);
+        }, delay);
     }
 
     rec.onstart = () => status("Reconnaissance vocale démarrée. Parle maintenant.");
@@ -2184,12 +2192,13 @@ function startListening() {
         // Ne jamais interrompre Mia sur un simple événement acoustique.
         status("Voix détectée. Mia transcrit ta question…");
 
+        speechEnded = false;
         clearTimeout(pauseTimer);
 
         lastHeard = performance.now();
     };
 
-    rec.onspeechend = endAfterPause;
+    rec.onspeechend = () => { speechEnded = true; endAfterPause(); };
 
     rec.onresult = event => {
         if (recognition !== rec) return;
@@ -2730,6 +2739,8 @@ async function activateMicrophoneOnArrival() {
         status("Autorise le microphone dans la fenêtre du navigateur pour parler directement à Mia.");
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach(track => track.stop());
+        if (browserDialogue && (document.hidden || document.activeElement === byId("message") ||
+            byId("message").value || busy || session)) return;
         session = true;
         channel?.postMessage("conversation");
         preloadModel();
@@ -2744,11 +2755,13 @@ async function activateMicrophoneOnArrival() {
         status(message);
     }
 }
-window.addEventListener("load", () => {
+const bootMia = () => {
     if (visualMiaBubble) return;
     preloadModel();
     void activateMicrophoneOnArrival();
-}, { once: true });
+};
+if (browserDialogue) document.addEventListener("DOMContentLoaded", bootMia, {once:true});
+else window.addEventListener("load", bootMia, {once:true});
 const deckPages={"decouverte.html":"Découverte","atelier.html":"Atelier vidéo","conditions.html":"Conditions","confidentialite.html":"Confidentialité"};
 // Navigate to standalone pages instead of displaying an iframe over Mia's chat.
 function openDeck(page){if(Object.hasOwn(deckPages,page))window.location.assign(page);}
