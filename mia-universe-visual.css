@@ -479,3 +479,7 @@ html,body{background:#050a0d!important}
    border-color:#d6c9f7!important;
  }
 }
+
+/* L’accueil n’affiche plus l’ancien portrait fixe : seule Mia en 3D est utilisée. */
+#avatar .mia-fallback{display:none!important;visibility:hidden!important}
+#avatar:not(.mia-3d-active) .mia-fallback[hidden]{display:none!important;visibility:hidden!important}
