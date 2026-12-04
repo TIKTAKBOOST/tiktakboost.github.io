@@ -2627,7 +2627,8 @@ let greetingStarted = false;
 const greetingText = liveVoice ? "Bonjour, que puis-je faire pour toi aujourd’hui ?" : "Bonjour.";
 byId("greeting").textContent = greetingText;
 function greet() {
-    if (greetingAttempted) return;
+    // Sur le site, le micro démarre sans salutation. Garder le comportement des applis existantes.
+    if (greetingAttempted || !(nativeVoice || liveVoice || /MiaAndroidApp\//.test(navigator.userAgent))) return;
     greetingAttempted = true;
     speak(greetingText);
 }
