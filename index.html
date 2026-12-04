@@ -1165,10 +1165,10 @@ function createEngine() {
             }
             byId("conversation").scrollTop = byId("conversation").scrollHeight;
             const rest = data.text.slice(spoken.length);
-            const match = rest.match(/^[\s\S]*?[.!?…](?=\s|$)/);
-            if (match && byId("voice").checked && !voiceInterrupted) {
-                spoken += match[0];
-                streamQueue.push(match[0].trim());
+            const chunk = miaStreamingSpeechChunk(rest, !spoken);
+            if (chunk && byId("voice").checked && !voiceInterrupted) {
+                spoken += chunk;
+                streamQueue.push(chunk.trim());
                 playStream();
             }
             return;
@@ -1635,6 +1635,22 @@ function firstMiaVoiceCut(text) {
     if (clause) return clause.index + clause[0].length;
     const wordBoundary = text.lastIndexOf(" ", 115);
     return wordBoundary >= 64 ? wordBoundary : text.length;
+}
+function miaStreamingSpeechChunk(rest, first = false) {
+    const sentence = rest.match(/^[\s\S]*?[.!?…](?=\s|$)/);
+    if (sentence) return sentence[0];
+    if (first && rest.length >= 38) {
+        const clause = [...rest.matchAll(/[,;:](?=\s)/g)]
+            .find(match => match.index >= 20);
+        if (clause) return rest.slice(0, clause.index + 1);
+        const cut = rest.lastIndexOf(" ", 44);
+        if (cut >= 30) return rest.slice(0, cut);
+    }
+    if (!first && rest.length >= 150) {
+        const cut = rest.lastIndexOf(" ", 120);
+        if (cut >= 80) return rest.slice(0, cut);
+    }
+    return "";
 }
 function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
