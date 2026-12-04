@@ -453,6 +453,18 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
  .site-header>.site-nav{width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important}
 }
 </style>
+
+<style id="mia-avatar-startup-progress">
+#avatar .mia-3d-status{position:absolute;z-index:10;left:50%;top:auto;bottom:clamp(28px,8vh,84px);transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(340px,calc(100% - 32px));padding:14px 16px;border:1px solid #aeb8ff88;border-radius:16px;background:#0a1021e8;color:#f6f3ff;font-size:14px;text-align:center;box-shadow:0 12px 36px #0008,0 0 24px #7f7cff33;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#avatar .mia-3d-status[hidden]{display:none}
+#mia-3d-progress{display:block;width:100%;height:9px;border:0;border-radius:99px;overflow:hidden;accent-color:#c3a9ff}
+#mia-3d-progress::-webkit-progress-bar{background:#24243a;border-radius:99px}
+#mia-3d-progress::-webkit-progress-value{background:linear-gradient(90deg,#9d8aff,#7bdbed);border-radius:99px;transition:width .12s linear}
+#mia-3d-progress::-moz-progress-bar{background:linear-gradient(90deg,#9d8aff,#7bdbed);border-radius:99px}
+#mia-3d-percent{font-size:12px;color:#c7c7e5}
+#avatar.mia-3d-active .mia-3d-status{display:none}
+@media(max-width:760px){#avatar .mia-3d-status{bottom:20px;width:min(320px,calc(100% - 26px));padding:12px 14px}}
+</style>
 </head>
 
 <body>
@@ -509,7 +521,7 @@ main.mia-home:not(.deck-open)>.studio{min-height:0!important;height:100%!importa
             <div class="mia-cockpit-wheel"></div>
             <div class="mia-cockpit-console"></div>
         </div>
-        <span id="mia-3d-status" class="mia-3d-status">Chargement de l'avatar 3D…</span>
+        <div id="mia-3d-status" class="mia-3d-status" role="status" aria-live="polite"><span id="mia-3d-status-text">Mia se prépare…</span><progress id="mia-3d-progress" max="100"></progress><span id="mia-3d-percent">Chargement du modèle…</span></div>
     </div>
 
     <button id="mia-voice-stop-compact" type="button" aria-label="Couper la parole de Mia" title="Couper la parole de Mia" hidden><span aria-hidden="true">■</span></button>
@@ -2761,12 +2773,48 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
 </script>
 <script type="module">
 (async()=>{
-  const root=document.getElementById('avatar'),host=document.getElementById('mia-3d-host'),label=document.getElementById('mia-3d-status');
+  const root=document.getElementById('avatar'),host=document.getElementById('mia-3d-host');
+  const label=document.getElementById('mia-3d-status');
+  const labelText=document.getElementById('mia-3d-status-text');
+  const progress=document.getElementById('mia-3d-progress');
+  const percent=document.getElementById('mia-3d-percent');
   if(!root||!host)return;
+  let modelObjectUrl='';
+  const loading=(message,value=null)=>{
+    if(label) label.hidden=false;
+    if(labelText) labelText.textContent=message;
+    if(progress){
+      if(Number.isFinite(value)) progress.value=value;
+      else progress.removeAttribute('value');
+    }
+    if(percent) percent.textContent=Number.isFinite(value)?Math.round(value)+'%':'Préparation…';
+  };
   try{
+    loading('Mia se prépare…');
     const {TalkingHead}=await import('talkinghead');
-    const head=new TalkingHead(host,{cameraView: 'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
-    await head.showAvatar({url:'/mia-2.glb?v=20261204-mia2',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
+    loading('Téléchargement de son modèle 3D…');
+    const response=await fetch('/mia-2.glb?v=20261204-mia2',{cache:'force-cache'});
+    if(!response.ok) throw new Error('Modèle Mia indisponible ('+response.status+')');
+    const total=Number(response.headers.get('content-length'))||0;
+    const reader=response.body?.getReader?.();
+    let blob;
+    if(reader){
+      const chunks=[];let loaded=0;let part;
+      while(!(part=await reader.read()).done){
+        chunks.push(part.value);loaded+=part.value.byteLength;
+        if(total) loading('Téléchargement du modèle 3D…',Math.min(96,loaded/total*96));
+        else loading('Téléchargement du modèle 3D…');
+      }
+      blob=new Blob(chunks,{type:'model/gltf-binary'});
+    }else{
+      blob=await response.blob();
+      loading('Téléchargement du modèle 3D…',96);
+    }
+    modelObjectUrl=URL.createObjectURL(blob);
+    loading('Mia met sa scène 3D en place…');
+    const head=new TalkingHead(host,{cameraView:'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
+    await head.showAvatar({url:modelObjectUrl,body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
+    URL.revokeObjectURL(modelObjectUrl);modelObjectUrl='';
     window.miaTalkingHead=head;
 
     const setMiaFaceMorphs = weights => {
@@ -2799,13 +2847,13 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
     scheduleMiaBlink();
     updateMiaFaceExpression();
     root.classList.add('mia-3d-active');
-
     if(root.classList.contains('speaking')) { try { head.lookAtCamera(700); head.speakWithHands?.(); } catch {} }
     document.addEventListener('visibilitychange',()=>{try{if(document.hidden)head.stop();else head.start();}catch{}});
   }catch(error){
-    if (navigator.userAgent.includes('MiaAndroidApp/1.0')) label.hidden = true;
-    else label.textContent='Le modèle 3D ne s’est pas chargé. Actualise la page pour réessayer.';
-    host.replaceChildren();
+    if(modelObjectUrl) URL.revokeObjectURL(modelObjectUrl);
+    if(labelText) labelText.textContent='Mia n’a pas pu charger son modèle 3D.';
+    if(percent) percent.textContent='Réessaie en actualisant la page.';
+    if(progress) progress.hidden=true;
     console.warn('Avatar 3D indisponible :',error);
   }
 })();
