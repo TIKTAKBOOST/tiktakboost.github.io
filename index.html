@@ -714,6 +714,8 @@ const byId = id => document.getElementById(id);
 
 const nativeVoice = navigator.userAgent.includes("MiaNativeVoice/1");
 const liveVoice = navigator.userAgent.includes("MiaLiveVoice/1");
+const visualMiaBubble = new URLSearchParams(location.search).has("mia-bubble") &&
+    !/Mia(?:AndroidApp|NativeVoice|LiveVoice)\//.test(navigator.userAgent);
 const deviceCommand = (action, data = "") => window.prompt("mia:" + action, data);
 let activeLine = 0;
 let attachedText = "";
@@ -1462,6 +1464,7 @@ function playMiaBuffer(utterance, buffer, offset = 0) {
     source.onended = () => { stopLocalMiaVoice(); utterance.onend(); };
     utterance.miaAudioStarted = voiceContext.currentTime - offset;
     source.start(0, offset);
+    if (utterance.miaReply) utterance.miaReply.voiceEngine = "piper";
     utterance.onstart();
 }
 function playLocalMiaVoice(utterance, fallback) {
@@ -1829,7 +1832,10 @@ function silenceMia(keepBarge = false) {
 let miaFrenchVoice = null;
 function chooseMiaFrenchVoice() {
     const voices = speechSynthesis.getVoices().filter(v => /^fr[-_]FR$/i.test(v.lang) && !/multilingual|multilingue|spanish|español|espanol/i.test(v.name+" "+v.voiceURI));
-    if (miaFrenchVoice && voices.some(v => v.voiceURI === miaFrenchVoice.voiceURI)) return miaFrenchVoice;
+    if (miaFrenchVoice) {
+        const previous = voices.find(v => v.voiceURI === miaFrenchVoice.voiceURI);
+        if (previous || browserDialogue) return previous || null;
+    }
     miaFrenchVoice = voices.sort((a,b) => rank(b)-rank(a))[0] || null;
     return miaFrenchVoice;
     function rank(v) { return 20*Number(/hortense|julie|audrey|amélie|amelie|google français|google french/i.test(v.name)) + 10*Number(v.localService) + Number(v.default); }
@@ -1837,8 +1843,7 @@ function chooseMiaFrenchVoice() {
 globalThis.speechSynthesis?.getVoices();
 
 function speak(content) {
- // Une seule voix française pour toutes les réponses.
-
+    if (visualMiaBubble) return;
     if (
         (!nativeVoice && !globalThis.speechSynthesis && !canUseLocalVoice) ||
         !byId("voice").checked
@@ -1872,6 +1877,7 @@ function speak(content) {
     utterance.rate = 0.96;
     utterance.pitch = 1.0;
     utterance.volume = 1;
+    utterance.miaReply = browserDialogue ? spokenReply : null;
 
     currentUtterance = utterance;
     if (!nativeVoice) byId("mia-voice-stop-compact").hidden = false;
@@ -1900,7 +1906,7 @@ function speak(content) {
         animateAvatar3D();
         animateLips(utterance);
 
-        status("Mia te parle…");
+        status(browserDialogue && utterance.miaFallback ? "Mia te parle avec la voix de secours…" : "Mia te parle…");
         startBargeRecognition(utterance);
     };
 
@@ -1964,8 +1970,10 @@ function speak(content) {
         return;
     }
     const playBrowserFrench = () => {
-        if (currentUtterance !== utterance) return;
-        const frenchVoice = globalThis.speechSynthesis && chooseMiaFrenchVoice();
+        if (currentUtterance !== utterance || utterance.miaFallback) return;
+        // Ne pas changer de timbre au milieu d’une réponse déjà commencée.
+        const frenchVoice = utterance.miaReply?.voiceEngine !== "piper" &&
+            globalThis.speechSynthesis && chooseMiaFrenchVoice();
         if (!frenchVoice || !globalThis.SpeechSynthesisUtterance) {
             streamQueue = [];
             miaSpeechRetry = 0;
@@ -1975,11 +1983,14 @@ function speak(content) {
             miaLiveCaption("");
             byId("avatar").classList.remove("speaking");
             resetLips();
-            status("Voix française indisponible : la réponse reste écrite.");
+            status("Lecture vocale indisponible : la réponse reste écrite.");
+            if (!voiceChoice && finishCatalogReply()) return;
             scheduleListening();
             return;
         }
         utterance.voice = frenchVoice;
+        utterance.miaFallback = true;
+        if (utterance.miaReply) utterance.miaReply.voiceEngine = "browser";
         let idleSince = 0;
         const queuedAt = performance.now();
         miaSpeechWatchdog = setInterval(() => {
@@ -1991,7 +2002,8 @@ function speak(content) {
         }, 500);
         speechSynthesis.speak(utterance);
     };
-    if (browserDialogue && canUseLocalVoice) void playPreferredMiaVoice(utterance, playBrowserFrench);
+    if (utterance.miaReply?.voiceEngine === "browser") playBrowserFrench();
+    else if (browserDialogue && canUseLocalVoice) void playPreferredMiaVoice(utterance, playBrowserFrench);
     else if (useNaturalVoice) playLocalMiaVoice(utterance, playBrowserFrench);
     else playBrowserFrench();
 }
@@ -2733,6 +2745,7 @@ async function activateMicrophoneOnArrival() {
     }
 }
 window.addEventListener("load", () => {
+    if (visualMiaBubble) return;
     preloadModel();
     void activateMicrophoneOnArrival();
 }, { once: true });
