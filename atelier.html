@@ -8,11 +8,85 @@
 <meta property="og:description" content="Décris une scène, lance la génération d’un court clip avec le moteur vidéo disponible, puis prévisualise et télécharge le résultat.">
 <meta property="og:image" content="https://miauniverse.github.io/mia-site-logo.webp">
 <link rel="stylesheet" href="mia-neon-ui.css?v=20261203">
+<link rel="stylesheet" href="atelier-montage.css">
 </head><body>
-<header><a href="index.html">Mia Universe</a><nav aria-label="Navigation"><a href="index.html">Accueil/a><a href="atelier.html" aria-current="page">Créer une vidéo</a><a href="conditions.html">Conditions</a><a href="confidentialite.html">Confidentialité</a></nav></header>
+<header><a href="index.html">Mia Universe</a><nav aria-label="Navigation"><a href="index.html">Accueil</a><a href="atelier.html" aria-current="page">Créer une vidéo</a><a href="#montage">Monter les clips</a><a href="conditions.html">Conditions</a><a href="confidentialite.html">Confidentialité</a></nav></header>
 <main><h1>Studio vidéo</h1><p>Décris une scène pour créer un clip animé. Le rendu peut attendre qu’un GPU se libère.</p>
-<section class="panel"><h2>Créer une vidéo</h2><form id="video-form"><label for="prompt">Décris ta scène</label><textarea id="prompt" required maxlength="2500" placeholder="Un chat roux marche dans un jardin ensoleillé, caméra stable, mouvement naturel."></textarea><div class="actions"><label for="duration">Durée</label><select id="duration" style="padding:12px;border-radius:10px;background:#0e1728;color:white;border:1px solid #455b79"><option value="1">1 seconde</option><option value="2" selected>2 secondes</option><option value="3">3 secondes</option><option value="5">5 secondes</option></select><button class="primary" type="submit" id="generate">Générer ma vidéo</button></div></form><p id="status" role="status" aria-live="polite">Décris ta scène pour lancer la génération.</p><div id="result" class="panel" hidden><h2>Aperçu de ta vidéo</h2><video id="video" controls playsinline preload="metadata" style="width:100%;max-height:68dvh;border-radius:12px;background:black"></video><p><button id="download" class="primary" type="button" disabled>Télécharger la vidéo MP4</button></p><p id="result-info" class="hint"></p></div></section>
-<p class="hint">La disponibilité du rendu dépend de la capacité du GPU partagé.</p></main>
+<section class="panel"><h2>Créer une vidéo</h2><form id="video-form"><label for="prompt">Décris ta scène</label><textarea id="prompt" required maxlength="2500" placeholder="Un chat roux marche dans un jardin ensoleillé, caméra stable, mouvement naturel."></textarea><div class="actions"><label for="duration">Durée</label><select id="duration" style="padding:12px;border-radius:10px;background:#0e1728;color:white;border:1px solid #455b79"><option value="1">1 seconde</option><option value="2" selected>2 secondes</option><option value="3">3 secondes</option><option value="5">5 secondes</option></select><button class="primary" type="submit" id="generate">Générer ma vidéo</button></div></form><p id="status" role="status" aria-live="polite">Décris ta scène pour lancer la génération.</p><div id="result" class="panel" hidden><h2>Aperçu de ta vidéo</h2><video id="video" controls playsinline preload="metadata" style="width:100%;max-height:68dvh;border-radius:12px;background:black"></video><p><button id="download" class="primary" type="button" disabled>Télécharger la vidéo MP4</button></p><p id="result-info" class="hint"></p><p><button id="send-to-editor" class="secondary" type="button">Ajouter ce plan au montage</button></p></div></section>
+<p class="hint">La disponibilité du rendu dépend de la capacité du GPU partagé. Le moteur vidéo est un service distant ; l’atelier de montage ci-dessous traite tes fichiers localement dans le navigateur.</p>
+<section id="montage" class="panel" aria-labelledby="montage-title">
+  <div class="montage-head"><div><h2 id="montage-title">Atelier de montage</h2><p>Importe tes clips, règle les coupes, réorganise les scènes, ajoute titres, effets et musique, puis exporte ton montage.</p></div></div>
+  <div class="montage-toolbar" role="toolbar" aria-label="Outils du montage">
+    <button id="import-media" class="montage-primary" type="button">Importer vidéos et images</button>
+    <button id="import-music" type="button">Ajouter une musique</button>
+    <button id="add-title-card" type="button">Ajouter un carton titre</button>
+    <button id="save-project" type="button">Enregistrer le projet</button>
+    <button id="load-project" type="button" onclick="document.getElementById('project-file').click()">Ouvrir un projet</button>
+    <button id="clear-scenes" type="button" disabled>Vider la piste</button>
+  </div>
+  <input id="media-files" class="visually-hidden" type="file" accept="video/*,image/*,audio/*" multiple aria-label="Choisir des vidéos, images ou sons">
+  <input id="music-file" class="visually-hidden" type="file" accept="audio/*" aria-label="Choisir une piste musicale">
+  <input id="project-file" class="visually-hidden" type="file" accept="application/json,.json" aria-label="Choisir un fichier de projet Mia">
+  <p id="montage-status" class="montage-status" role="status" aria-live="polite">Importe les plans générés ou tes fichiers pour commencer.</p>
+  <div class="montage-grid">
+    <section class="montage-panel" aria-label="Aperçu du film">
+      <div class="preview-wrap"><canvas id="montage-canvas" width="1280" height="720" aria-label="Aperçu du montage"></canvas><div id="preview-empty" class="preview-empty" hidden></div></div>
+      <div class="transport">
+        <button id="preview-play" type="button" disabled>Lire</button>
+        <button id="preview-stop" type="button" disabled>Arrêter</button>
+        <input id="playhead" type="range" min="0" max="0.1" step="0.05" value="0" aria-label="Position dans le montage">
+        <span id="time-readout" class="time-readout">00:00.0 / 00:00.0</span>
+      </div>
+      <div class="settings-grid" style="margin-top:16px">
+        <label>Format
+          <select id="output-aspect"><option value="landscape">Paysage · 16:9</option><option value="portrait">Portrait · 9:16</option><option value="square">Carré · 1:1</option></select>
+        </label>
+        <label>Résolution d’export
+          <select id="output-resolution"><option value="720">720p · conseillé sur mobile</option><option value="1080">1080p · plus lourd</option></select>
+        </label>
+      </div>
+    </section>
+    <section class="montage-panel" aria-label="Réglages du plan sélectionné">
+      <h3 id="selected-label">Aucun plan sélectionné</h3>
+      <p class="small-note">Sélectionne un plan dans la piste pour modifier ses points de coupe, son texte ou son apparence.</p>
+      <div class="settings-grid">
+        <label>Entrée source (s)<input id="scene-start" type="number" min="0" step="0.05" disabled></label>
+        <label>Sortie source (s)<input id="scene-end" type="number" min="0" step="0.05" disabled></label>
+        <label>Durée image/carton (s)<input id="scene-duration" type="number" min="0.2" max="600" step="0.1" disabled></label>
+        <label>Effet visuel
+          <select id="scene-filter" disabled><option value="none">Original</option><option value="contrast(1.13) saturate(.92)">Cinéma contrasté</option><option value="sepia(.18) saturate(1.12)">Chaud</option><option value="saturate(.78) hue-rotate(10deg)">Froid</option><option value="grayscale(1) contrast(1.12)">Noir et blanc</option><option value="sepia(.34) contrast(1.08) saturate(.82)">Vintage</option></select>
+        </label>
+        <label>Cadrage
+          <select id="scene-fit" disabled><option value="cover">Remplir le cadre</option><option value="contain">Tout afficher</option></select>
+        </label>
+        <label>Transition
+          <select id="scene-transition" disabled><option value="cut">Coupe franche</option><option value="fade">Fondu au noir</option></select>
+        </label>
+        <label class="wide">Titre à l’écran<input id="scene-title" type="text" maxlength="120" placeholder="Titre facultatif" disabled></label>
+        <label class="wide">Sous-titre / dialogue<textarea id="scene-caption" maxlength="240" placeholder="Texte facultatif" disabled></textarea></label>
+      </div>
+      <div class="clip-actions">
+        <button id="split-scene" type="button" disabled>Couper au curseur</button>
+        <button id="duplicate-scene" type="button" disabled>Dupliquer</button>
+        <button id="move-up" type="button" disabled>Monter</button>
+        <button id="move-down" type="button" disabled>Descendre</button>
+        <button id="delete-scene" type="button" disabled>Retirer</button>
+      </div>
+    </section>
+  </div>
+  <div class="timeline-head"><h3>Piste de scènes</h3><span id="scene-count" class="small-note">0 plan · 00:00.0</span></div>
+  <div id="timeline-track" class="timeline-track" aria-label="Plans dans l’ordre du montage"></div>
+  <div class="montage-panel">
+    <div class="music-row"><strong>Piste musicale</strong><span id="music-name" class="music-name">Aucune piste audio importée</span><label for="music-volume">Volume <span id="music-volume-value">60%</span></label><input id="music-volume" type="range" min="0" max="100" value="60" disabled><button id="remove-music" type="button" disabled>Retirer la musique</button></div>
+    <p class="small-note">Les médias importés restent dans ton navigateur. Le fichier projet conserve le découpage et les réglages, pas les vidéos : réimporte les fichiers sources avant de rouvrir le projet.</p>
+    <div class="montage-toolbar"><button id="export-video" class="montage-primary" type="button" disabled>Exporter le film</button></div>
+    <div class="export-progress" id="export-progress" aria-hidden="true"><span></span></div>
+    <video id="result-video" controls playsinline hidden style="width:100%;max-height:60vh;margin-top:12px;border-radius:12px;background:#05080e"></video>
+    <a id="result-link" class="secondary" hidden>Télécharger l’export</a>
+  </div>
+  <div class="privacy-callout"><strong>Traitement local :</strong> le montage, les coupes, les titres et l’export se font sur ton appareil sans abonnement vidéo. Seule la génération IA en haut de page envoie sa demande au moteur distant. L’export se déroule à vitesse réelle : garde l’onglet ouvert jusqu’à la fin.</div>
+</section>
+</main>
 
 <script type="module">
 import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
@@ -131,4 +205,4 @@ if (incoming) {
   history.replaceState(null, "", location.pathname);
   form.requestSubmit();
 }
-</script></body></html>
+</script><script src="atelier-montage.js"></script></body></html>

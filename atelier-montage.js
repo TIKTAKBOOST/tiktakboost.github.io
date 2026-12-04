@@ -1,0 +1,679 @@
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const sceneList = [];
+  let selected = -1;
+  let playing = false;
+  let exporting = false;
+  let raf = 0;
+  let playStart = 0;
+  let playToken = 0;
+  let audioContext = null;
+  let recorder = null;
+  let soundtrack = null;
+  let soundtrackUrl = "";
+  let soundtrackGain = null;
+  const audioNodes = new Map();
+
+  const canvas = $("montage-canvas");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const timeline = $("timeline-track");
+  const mediaInput = $("media-files");
+  const projectInput = $("project-file");
+  const musicInput = $("music-file");
+
+  const say = message => { $("montage-status").textContent = message; };
+  const seconds = value => Number.isFinite(value) ? Math.max(0, value) : 0;
+  const sceneDuration = scene => scene.kind === "video" ? Math.max(0, scene.end - scene.start) : Math.max(0, scene.duration);
+  const totalDuration = () => sceneList.reduce((sum, scene) => sum + sceneDuration(scene), 0);
+  const timeAtIndex = index => sceneList.slice(0, index).reduce((sum, scene) => sum + sceneDuration(scene), 0);
+  const timeLabel = value => {
+    const n = Math.max(0, value || 0);
+    const m = Math.floor(n / 60);
+    const s = Math.floor(n % 60);
+    const f = Math.floor((n % 1) * 10);
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0") + "." + f;
+  };
+  const uniqueId = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  function setCanvasSize() {
+    const res = Number($("output-resolution").value);
+    const aspect = $("output-aspect").value;
+    if (aspect === "portrait") { canvas.width = res === 1080 ? 1080 : 720; canvas.height = res === 1080 ? 1920 : 1280; }
+    else if (aspect === "square") { canvas.width = res === 1080 ? 1080 : 720; canvas.height = canvas.width; }
+    else { canvas.width = res === 1080 ? 1920 : 1280; canvas.height = res === 1080 ? 1080 : 720; }
+    drawAtTime(Number($("playhead").value) || 0);
+  }
+
+  function fittedRect(sourceW, sourceH, fit) {
+    const cw = canvas.width, ch = canvas.height;
+    const scale = fit === "contain" ? Math.min(cw / sourceW, ch / sourceH) : Math.max(cw / sourceW, ch / sourceH);
+    const w = sourceW * scale, h = sourceH * scale;
+    return { x: (cw - w) / 2, y: (ch - h) / 2, w, h };
+  }
+
+  function wrapText(text, maxWidth) {
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = "";
+    for (const word of words) {
+      const trial = line ? line + " " + word : word;
+      if (line && ctx.measureText(trial).width > maxWidth) { lines.push(line); line = word; }
+      else line = trial;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function drawOverlay(scene) {
+    if (!scene.title && !scene.caption) return;
+    const pad = Math.round(canvas.width * 0.055);
+    const isTitleCard = scene.kind === "title";
+    if (isTitleCard) {
+      ctx.fillStyle = "rgba(4,8,18,.38)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else {
+      const bandH = Math.round(canvas.height * (scene.caption ? .25 : .17));
+      const gradient = ctx.createLinearGradient(0, canvas.height - bandH - 12, 0, canvas.height);
+      gradient.addColorStop(0, "rgba(0,0,0,0)");
+      gradient.addColorStop(.24, "rgba(0,0,0,.62)");
+      gradient.addColorStop(1, "rgba(0,0,0,.82)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, canvas.height - bandH - 12, canvas.width, bandH + 12);
+    }
+    ctx.textAlign = isTitleCard ? "center" : "left";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0,0,0,.7)";
+    ctx.shadowBlur = Math.round(canvas.width * .012);
+    const x = isTitleCard ? canvas.width / 2 : pad;
+    const maxW = canvas.width - pad * 2;
+    const titleSize = Math.round(canvas.width * (isTitleCard ? .074 : .048));
+    ctx.font = "800 " + titleSize + "px system-ui, sans-serif";
+    ctx.fillStyle = "#fff";
+    const titleLines = wrapText(scene.title, maxW).slice(0, 3);
+    const capLines = wrapText(scene.caption, maxW).slice(0, 3);
+    const lineH = Math.round(titleSize * 1.16);
+    const capSize = Math.round(titleSize * .58);
+    const capH = Math.round(capSize * 1.35);
+    const blockH = titleLines.length * lineH + (capLines.length ? capLines.length * capH + lineH * .25 : 0);
+    let y = isTitleCard ? (canvas.height - blockH) / 2 : canvas.height - pad - blockH + lineH / 2;
+    for (const line of titleLines) { ctx.fillText(line, x, y, maxW); y += lineH; }
+    if (capLines.length) {
+      ctx.font = "500 " + capSize + "px system-ui, sans-serif";
+      ctx.fillStyle = "#e7edf7";
+      y += Math.round(lineH * .1);
+      for (const line of capLines) { ctx.fillText(line, x, y, maxW); y += capH; }
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  function drawScene(scene, localTime) {
+    const cw = canvas.width, ch = canvas.height;
+    ctx.fillStyle = "#05080e";
+    ctx.fillRect(0, 0, cw, ch);
+    if (!scene) {
+      const g = ctx.createLinearGradient(0, 0, cw, ch);
+      g.addColorStop(0, "#17263c"); g.addColorStop(1, "#080d17");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+      ctx.fillStyle = "#c8d6e8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "600 " + Math.round(cw * .035) + "px system-ui";
+      ctx.fillText("Importe des clips pour commencer le montage", cw / 2, ch / 2);
+      return;
+    }
+    if (scene.kind === "title") {
+      const g = ctx.createLinearGradient(0, 0, cw, ch);
+      g.addColorStop(0, scene.color || "#152640"); g.addColorStop(1, "#090d18");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+      ctx.globalAlpha = .15; ctx.fillStyle = "#a9e6ff";
+      ctx.beginPath(); ctx.arc(cw * .78, ch * (.32 + .04 * Math.sin(localTime)), cw * .23, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else {
+      const media = scene.media;
+      if (media && media.readyState >= 2 && media.videoWidth) {
+        ctx.save();
+        ctx.filter = scene.filter || "none";
+        const r = fittedRect(media.videoWidth, media.videoHeight, scene.fit || "cover");
+        ctx.drawImage(media, r.x, r.y, r.w, r.h);
+        ctx.restore();
+      } else if (scene.image && scene.image.complete) {
+        ctx.save();
+        ctx.filter = scene.filter || "none";
+        const r = fittedRect(scene.image.naturalWidth, scene.image.naturalHeight, scene.fit || "cover");
+        ctx.drawImage(scene.image, r.x, r.y, r.w, r.h);
+        ctx.restore();
+      }
+    }
+    if (scene.transition === "fade" && sceneDuration(scene) > 0) {
+      const d = Math.min(.55, sceneDuration(scene) / 3);
+      let opacity = Math.min(1, localTime / d);
+      if (localTime > sceneDuration(scene) - d) opacity = Math.min(opacity, (sceneDuration(scene) - localTime) / d);
+      if (opacity < 1) { ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - opacity) + ")"; ctx.fillRect(0, 0, cw, ch); }
+    }
+    drawOverlay(scene);
+  }
+
+  function locate(time) {
+    let cursor = 0;
+    for (let i = 0; i < sceneList.length; i++) {
+      const len = sceneDuration(sceneList[i]);
+      if (time < cursor + len || i === sceneList.length - 1) return { scene: sceneList[i], index: i, local: Math.max(0, Math.min(len, time - cursor)), start: cursor };
+      cursor += len;
+    }
+    return { scene: null, index: -1, local: 0, start: 0 };
+  }
+
+  function drawAtTime(time) {
+    if (!sceneList.length) { drawScene(null, 0); return; }
+    const p = locate(Math.max(0, Math.min(totalDuration(), time)));
+    if (p.scene.kind === "video" && p.scene.media && !playing) {
+      const target = p.scene.start + p.local;
+      if (Math.abs(p.scene.media.currentTime - target) > .12) {
+        try { p.scene.media.currentTime = Math.min(p.scene.end, target); } catch {}
+      }
+    }
+    drawScene(p.scene, p.local);
+    $("preview-empty").hidden = true;
+  }
+
+  function updateReadout(time) {
+    const total = totalDuration();
+    $("playhead").max = String(Math.max(total, .1));
+    $("playhead").value = String(Math.min(total, Math.max(0, time)));
+    $("time-readout").textContent = timeLabel(time) + " / " + timeLabel(total);
+    $("export-progress").firstElementChild.style.width = total ? (100 * time / total) + "%" : "0%";
+  }
+
+  function fillInspector() {
+    const scene = sceneList[selected];
+    const controls = ["scene-start", "scene-end", "scene-duration", "scene-title", "scene-caption", "scene-filter", "scene-fit", "scene-transition", "split-scene", "duplicate-scene", "delete-scene", "move-up", "move-down"];
+    for (const id of controls) $(id).disabled = !scene || playing;
+    if (!scene) {
+      $("selected-label").textContent = "Aucun plan sélectionné";
+      $("scene-start").value = ""; $("scene-end").value = ""; $("scene-duration").value = "";
+      $("scene-title").value = ""; $("scene-caption").value = "";
+      return;
+    }
+    $("selected-label").textContent = (selected + 1) + ". " + scene.name;
+    const isVideo = scene.kind === "video";
+    $("scene-start").disabled = !scene || !isVideo || playing;
+    $("scene-end").disabled = !scene || !isVideo || playing;
+    $("scene-duration").disabled = !scene || isVideo || playing;
+    $("scene-start").value = isVideo ? scene.start.toFixed(2) : "0";
+    $("scene-end").value = isVideo ? scene.end.toFixed(2) : "0";
+    $("scene-duration").value = isVideo ? sceneDuration(scene).toFixed(2) : scene.duration.toFixed(2);
+    $("scene-title").value = scene.title || "";
+    $("scene-caption").value = scene.caption || "";
+    $("scene-filter").value = scene.filter || "none";
+    $("scene-fit").value = scene.fit || "cover";
+    $("scene-transition").value = scene.transition || "cut";
+  }
+
+  function renderTimeline() {
+    timeline.replaceChildren();
+    if (!sceneList.length) {
+      const empty = document.createElement("div");
+      empty.className = "timeline-empty";
+      empty.textContent = "Ta piste est vide. Importe des vidéos ou des images, ajoute un carton titre ou génère un plan IA.";
+      timeline.append(empty);
+    } else {
+      sceneList.forEach((scene, index) => {
+        const card = document.createElement("article");
+        card.className = "timeline-clip";
+        const pick = document.createElement("button");
+        pick.type = "button"; pick.className = "clip-select";
+        pick.setAttribute("aria-current", index === selected ? "true" : "false");
+        pick.setAttribute("aria-label", "Sélectionner le plan " + (index + 1) + " : " + scene.name);
+        const top = document.createElement("span"); top.className = "clip-top";
+        const num = document.createElement("span"); num.className = "clip-index"; num.textContent = String(index + 1).padStart(2, "0");
+        const kind = document.createElement("span"); kind.className = "clip-kind";
+        kind.textContent = scene.kind === "video" ? "Vidéo" : scene.kind === "image" ? "Image fixe" : "Carton titre";
+        top.append(num, kind);
+        const name = document.createElement("span"); name.className = "clip-name"; name.textContent = scene.name;
+        const meta = document.createElement("span"); meta.className = "clip-meta";
+        meta.textContent = timeLabel(timeAtIndex(index)) + " · " + sceneDuration(scene).toFixed(1) + " s";
+        pick.append(top, name, meta);
+        pick.addEventListener("click", () => { selected = index; updateReadout(timeAtIndex(index)); drawAtTime(timeAtIndex(index)); fillInspector(); renderTimeline(); });
+        const actions = document.createElement("div"); actions.className = "clip-actions";
+        const up = document.createElement("button"); up.type = "button"; up.textContent = "↑"; up.title = "Monter le plan"; up.disabled = index === 0 || playing;
+        up.addEventListener("click", () => moveScene(index, -1));
+        const down = document.createElement("button"); down.type = "button"; down.textContent = "↓"; down.title = "Descendre le plan"; down.disabled = index === sceneList.length - 1 || playing;
+        down.addEventListener("click", () => moveScene(index, 1));
+        const duplicate = document.createElement("button"); duplicate.type = "button"; duplicate.textContent = "Dupliquer"; duplicate.disabled = playing;
+        duplicate.addEventListener("click", () => duplicateScene(index));
+        actions.append(up, down, duplicate);
+        card.append(pick, actions);
+        if (index === selected) card.setAttribute("aria-current", "true");
+        timeline.append(card);
+      });
+    }
+    fillInspector();
+    $("scene-count").textContent = sceneList.length + " plan" + (sceneList.length > 1 ? "s" : "") + " · " + timeLabel(totalDuration());
+    $("clear-scenes").disabled = !sceneList.length || playing;
+    $("add-title-card").disabled = playing;
+    $("export-video").disabled = !sceneList.length || playing;
+    $("preview-play").disabled = !sceneList.length || playing;
+    $("preview-stop").disabled = !playing;
+    if (!playing) drawAtTime(Number($("playhead").value) || 0);
+  }
+
+  function moveScene(index, delta) {
+    const next = index + delta;
+    if (next < 0 || next >= sceneList.length || playing) return;
+    const [scene] = sceneList.splice(index, 1);
+    sceneList.splice(next, 0, scene);
+    selected = next;
+    renderTimeline();
+    updateReadout(timeAtIndex(next));
+  }
+
+  function duplicateScene(index) {
+    if (playing || !sceneList[index]) return;
+    const copy = { ...sceneList[index], id: uniqueId(), name: sceneList[index].name + " (copie)" };
+    sceneList.splice(index + 1, 0, copy);
+    selected = index + 1;
+    renderTimeline();
+    updateReadout(timeAtIndex(selected));
+    say("Plan dupliqué. Les deux plans utilisent le même média source.");
+  }
+
+  function addTitleCard() {
+    const scene = { id: uniqueId(), kind: "title", name: "Carton titre", title: "Nouveau titre", caption: "", duration: 4, color: "#152640", filter: "none", fit: "contain", transition: "fade" };
+    sceneList.push(scene); selected = sceneList.length - 1; renderTimeline(); updateReadout(timeAtIndex(selected));
+    say("Carton ajouté. Modifie son titre, son texte et sa durée dans le panneau de réglages.");
+  }
+
+  function syncSoundtrackUI() {
+    $("music-name").textContent = soundtrack ? soundtrack.fileName : "Aucune piste audio importée";
+    $("music-volume").disabled = !soundtrack || playing;
+    $("remove-music").disabled = !soundtrack || playing;
+  }
+
+  function waitForMedia(element, eventName, action) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish(new Error("Délai de lecture dépassé.")), 20000);
+      const ok = () => finish();
+      const bad = () => finish(new Error("Le média ne peut pas être lu dans ce navigateur."));
+      function finish(error) {
+        clearTimeout(timer);
+        element.removeEventListener(eventName, ok);
+        element.removeEventListener("error", bad);
+        if (error) reject(error); else resolve();
+      }
+      element.addEventListener(eventName, ok, { once: true });
+      element.addEventListener("error", bad, { once: true });
+      try { action(); } catch (error) { finish(error); }
+    });
+  }
+
+  async function addVideo(file, blobUrl) {
+    const url = blobUrl || URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.preload = "metadata"; video.playsInline = true; video.muted = false;
+    try {
+      await waitForMedia(video, "loadedmetadata", () => { video.src = url; });
+      if (!Number.isFinite(video.duration) || !video.videoWidth) throw new Error("Fichier vidéo invalide");
+      const scene = { id: uniqueId(), kind: "video", name: file.name || "Plan IA", fileName: file.name || "plan-ia.mp4", media: video, url, start: 0, end: video.duration, title: "", caption: "", filter: "none", fit: "cover", transition: "cut" };
+      sceneList.push(scene); selected = sceneList.length - 1;
+      renderTimeline(); updateReadout(timeAtIndex(selected));
+      return scene;
+    } catch (error) {
+      if (!blobUrl) URL.revokeObjectURL(url);
+      throw error;
+    }
+  }
+
+  async function addImage(file) {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    try {
+      await waitForMedia(image, "load", () => { image.src = url; });
+      const scene = { id: uniqueId(), kind: "image", name: file.name, fileName: file.name, image, url, duration: 4, title: "", caption: "", filter: "none", fit: "cover", transition: "cut" };
+      sceneList.push(scene); selected = sceneList.length - 1;
+      renderTimeline(); updateReadout(timeAtIndex(selected));
+    } catch (error) { URL.revokeObjectURL(url); throw error; }
+  }
+
+  function releaseUnused(url) {
+    if (!url) return;
+    const stillUsed = sceneList.some(scene => scene.url === url);
+    if (!stillUsed) URL.revokeObjectURL(url);
+  }
+
+  async function importFiles(files) {
+    if (playing) return;
+    let added = 0, rejected = 0;
+    for (const file of files) {
+      try {
+        if (file.type.startsWith("video/")) { await addVideo(file); added++; }
+        else if (file.type.startsWith("image/")) { await addImage(file); added++; }
+        else if (file.type.startsWith("audio/")) { await setSoundtrack(file); added++; }
+        else rejected++;
+      } catch (error) { rejected++; say(file.name + " : " + error.message); }
+    }
+    mediaInput.value = "";
+    if (added) say(added + " média(s) importé(s) dans le navigateur." + (rejected ? " " + rejected + " fichier(s) ignoré(s)." : ""));
+    else if (rejected) say(rejected + " fichier(s) n’ont pas pu être importés.");
+  }
+
+  async function setSoundtrack(file) {
+    if (soundtrackUrl) URL.revokeObjectURL(soundtrackUrl);
+    soundtrackUrl = URL.createObjectURL(file);
+    const audio = new Audio();
+    audio.preload = "metadata"; audio.src = soundtrackUrl;
+    await waitForMedia(audio, "loadedmetadata", () => audio.load());
+    soundtrack = { element: audio, url: soundtrackUrl, fileName: file.name, duration: audio.duration };
+    audio.volume = Number($("music-volume").value) / 100;
+    audio.onended = () => { if (playing && exporting && soundtrack && soundtrack.duration > 0 && totalDuration() > soundtrack.duration) { soundtrack.element.currentTime = 0; soundtrack.element.play().catch(() => {}); } };
+    syncSoundtrackUI();
+    say("Piste audio importée. Elle sera lue sur toute la durée du montage.");
+  }
+
+  function ensureAudioContext() {
+    if (!audioContext) audioContext = new AudioContext();
+    return audioContext;
+  }
+
+  function ensureAudioNode(element, key, volume) {
+    const context = ensureAudioContext();
+    let node = audioNodes.get(key);
+    if (!node) {
+      const source = context.createMediaElementSource(element);
+      const gain = context.createGain();
+      source.connect(gain); gain.connect(context.destination);
+      node = { source, gain };
+      audioNodes.set(key, node);
+    }
+    node.gain.gain.value = volume;
+    return node;
+  }
+
+  function syncSceneControls() {
+    const scene = sceneList[selected];
+    if (!scene || playing) return;
+    if (scene.kind === "video") {
+      const start = Number($("scene-start").value), end = Number($("scene-end").value);
+      if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end <= scene.media.duration && end > start) { scene.start = start; scene.end = end; }
+    } else {
+      const duration = Number($("scene-duration").value);
+      if (Number.isFinite(duration) && duration > 0 && duration <= 600) scene.duration = duration;
+    }
+    scene.title = $("scene-title").value.slice(0, 120);
+    scene.caption = $("scene-caption").value.slice(0, 240);
+    scene.filter = $("scene-filter").value;
+    scene.fit = $("scene-fit").value;
+    scene.transition = $("scene-transition").value;
+    renderTimeline();
+    updateReadout(timeAtIndex(selected));
+  }
+
+  function splitSelected() {
+    if (playing || selected < 0) return;
+    const scene = sceneList[selected];
+    const local = Number($("playhead").value) - timeAtIndex(selected);
+    if (local <= .12 || local >= sceneDuration(scene) - .12) { say("Place le curseur à l’intérieur du plan pour le couper."); return; }
+    let second;
+    if (scene.kind === "video") {
+      const cut = scene.start + local;
+      second = { ...scene, id: uniqueId(), name: scene.name + " — suite", start: cut };
+      scene.end = cut;
+    } else {
+      second = { ...scene, id: uniqueId(), name: scene.name + " — suite", duration: scene.duration - local };
+      scene.duration = local;
+    }
+    sceneList.splice(selected + 1, 0, second);
+    selected++;
+    renderTimeline(); updateReadout(timeAtIndex(selected));
+    say("Plan coupé au curseur. Les deux morceaux restent ajustables séparément.");
+  }
+
+  function removeScene() {
+    if (playing || selected < 0) return;
+    const [removed] = sceneList.splice(selected, 1);
+    if (removed) releaseUnused(removed.url);
+    selected = Math.min(selected, sceneList.length - 1);
+    renderTimeline(); updateReadout(Math.min(totalDuration(), Number($("playhead").value) || 0));
+    say("Plan retiré du montage.");
+  }
+
+  function clearScenes() {
+    if (playing) return;
+    const urls = new Set(sceneList.map(s => s.url).filter(Boolean));
+    sceneList.splice(0, sceneList.length);
+    urls.forEach(url => URL.revokeObjectURL(url));
+    selected = -1; renderTimeline(); updateReadout(0);
+    say("La piste vidéo est vide.");
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  function saveProject() {
+    const project = {
+      app: "Mia Universe Studio",
+      version: 1,
+      aspect: $("output-aspect").value,
+      resolution: $("output-resolution").value,
+      soundtrack: soundtrack ? soundtrack.fileName : "",
+      scenes: sceneList.map(scene => ({
+        kind: scene.kind, name: scene.name, fileName: scene.fileName || "",
+        start: scene.start, end: scene.end, duration: scene.duration,
+        title: scene.title || "", caption: scene.caption || "",
+        filter: scene.filter || "none", fit: scene.fit || "cover",
+        transition: scene.transition || "cut", color: scene.color || ""
+      }))
+    };
+    downloadBlob(new Blob([JSON.stringify(project, null, 2)], { type: "application/json" }), "mia-projet-montage.json");
+    say("Projet enregistré en JSON. Pour le rouvrir, importe d’abord les mêmes médias, puis charge ce fichier JSON.");
+  }
+
+  async function loadProject(file) {
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.app !== "Mia Universe Studio" || data.version !== 1 || !Array.isArray(data.scenes)) throw new Error("Fichier projet Mia non reconnu.");
+      const byName = new Map();
+      sceneList.forEach(scene => { if (scene.fileName) byName.set(scene.fileName, scene); });
+      const rebuilt = [];
+      let missing = 0;
+      for (const item of data.scenes) {
+        if (item.kind === "title") {
+          rebuilt.push({ id: uniqueId(), kind: "title", name: item.name || "Carton titre", duration: seconds(item.duration) || 4, title: item.title || "", caption: item.caption || "", filter: item.filter || "none", fit: item.fit || "cover", transition: item.transition || "cut", color: item.color || "#152640" });
+        } else {
+          const asset = byName.get(item.fileName);
+          if (!asset) { missing++; continue; }
+          if (item.kind !== asset.kind) { missing++; continue; }
+          rebuilt.push({ ...asset, id: uniqueId(), name: item.name || asset.name, start: asset.kind === "video" ? Math.min(asset.media.duration, seconds(item.start)) : undefined, end: asset.kind === "video" ? Math.min(asset.media.duration, Math.max(seconds(item.start) + .1, seconds(item.end))) : undefined, duration: asset.kind !== "video" ? seconds(item.duration) || 4 : undefined, title: item.title || "", caption: item.caption || "", filter: item.filter || "none", fit: item.fit || "cover", transition: item.transition || "cut" });
+        }
+      }
+      sceneList.splice(0, sceneList.length, ...rebuilt);
+      $("output-aspect").value = ["landscape", "portrait", "square"].includes(data.aspect) ? data.aspect : "landscape";
+      $("output-resolution").value = data.resolution === "1080" ? "1080" : "720";
+      setCanvasSize(); selected = sceneList.length ? 0 : -1;
+      renderTimeline(); updateReadout(0);
+      say("Projet chargé." + (missing ? " " + missing + " média(s) manquant(s) : importe les fichiers originaux avant le projet." : ""));
+    } catch (error) { say("Impossible de charger le projet : " + error.message); }
+    projectInput.value = "";
+  }
+
+  function drawCurrent() {
+    const t = Number($("playhead").value) || 0;
+    drawAtTime(t);
+    const point = locate(t);
+    if (point.index >= 0 && selected !== point.index) { selected = point.index; fillInspector(); renderTimeline(); }
+    updateReadout(t);
+  }
+
+  function pauseAll() {
+    for (const scene of sceneList) if (scene.kind === "video") { try { scene.media.pause(); } catch {} }
+    if (soundtrack) { try { soundtrack.element.pause(); } catch {} }
+  }
+
+  async function playTimeline(shouldExport) {
+    if (playing || !sceneList.length) return;
+    if (sceneList.some(scene => scene.kind === "video" && (scene.start < 0 || scene.end <= scene.start || scene.end > scene.media.duration + .05))) {
+      say("Vérifie les points de coupe : fin après début et dans la durée source."); return;
+    }
+    const total = totalDuration();
+    if (!(total > 0)) { say("Ajoute une scène d’une durée valide."); return; }
+    let stream = null, audioDestination = null, selectedAudioNodes = [];
+    let doneRecorder = null;
+    try {
+      if (shouldExport) {
+        if (!window.MediaRecorder || !canvas.captureStream) throw new Error("L’export vidéo n’est pas pris en charge par ce navigateur.");
+        const context = ensureAudioContext();
+        await context.resume();
+        audioDestination = context.createMediaStreamDestination();
+        const uniqueVideos = new Set(sceneList.filter(s => s.kind === "video").map(s => s.media));
+        for (const media of uniqueVideos) {
+          const key = media;
+          const node = ensureAudioNode(media, key, 1);
+          node.gain.connect(audioDestination);
+          selectedAudioNodes.push(node);
+        }
+        if (soundtrack) {
+          soundtrackGain = ensureAudioNode(soundtrack.element, soundtrack, Number($("music-volume").value) / 100);
+          soundtrackGain.gain.connect(audioDestination);
+          selectedAudioNodes.push(soundtrackGain);
+        }
+        stream = canvas.captureStream(24);
+        for (const track of audioDestination.stream.getAudioTracks()) stream.addTrack(track);
+        const mime = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+        recorder = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: $("output-resolution").value === "1080" ? 12000000 : 8000000 }) : new MediaRecorder(stream);
+        const chunks = [];
+        doneRecorder = new Promise((resolve, reject) => {
+          recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+          recorder.onerror = () => reject(new Error("Erreur pendant l’encodage du fichier."));
+          recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || "video/webm" }));
+        });
+        drawAtTime(0);
+        recorder.start(500);
+      }
+      if (soundtrack) {
+        soundtrack.element.currentTime = 0;
+        soundtrack.element.volume = Number($("music-volume").value) / 100;
+        soundtrack.element.play().catch(() => {});
+      }
+      playing = true; exporting = shouldExport; playStart = performance.now(); playToken++;
+      const token = playToken;
+      renderTimeline();
+      $("preview-play").disabled = true; $("preview-stop").disabled = false;
+      say(shouldExport ? "Export en cours à vitesse réelle. Garde cette page ouverte jusqu’au téléchargement." : "Lecture de l’aperçu en cours.");
+      await new Promise(resolve => {
+        const step = now => {
+          if (!playing || token !== playToken) { resolve(); return; }
+          const t = Math.min(total, (now - playStart) / 1000);
+          const point = locate(t);
+          if (point.scene && point.scene.kind === "video") {
+            const media = point.scene.media;
+            const sourceTime = Math.min(point.scene.end, point.scene.start + point.local);
+            if (Math.abs(media.currentTime - sourceTime) > .8) {
+              try { media.currentTime = sourceTime; } catch {}
+            }
+            if (media.paused && t < total) media.play().catch(() => {});
+          }
+          for (const scene of sceneList) if (scene.kind === "video" && scene.media !== point.scene?.media) scene.media.pause();
+          drawAtTime(t); updateReadout(t);
+          if (t >= total) { resolve(); return; }
+          raf = requestAnimationFrame(step);
+        };
+        raf = requestAnimationFrame(step);
+      });
+      cancelAnimationFrame(raf);
+      playing = false; pauseAll();
+      if (shouldExport && recorder && recorder.state !== "inactive") recorder.stop();
+      if (shouldExport) {
+        const blob = await doneRecorder;
+        if (!blob.size) throw new Error("Le navigateur a produit un fichier vide.");
+        const ext = blob.type.startsWith("video/mp4") ? "mp4" : "webm";
+        downloadBlob(blob, "mia-montage." + ext);
+        $("result-link").href = URL.createObjectURL(blob);
+        $("result-link").download = "mia-montage." + ext;
+        $("result-link").hidden = false;
+        $("result-video").src = $("result-link").href;
+        $("result-video").hidden = false;
+        $("result-video").load();
+        say("Export terminé : " + ext.toUpperCase() + ", " + Math.max(1, Math.round(blob.size / 1048576)) + " Mo. Copie téléchargée sur ton appareil.");
+      } else {
+        say("Aperçu terminé.");
+      }
+    } catch (error) {
+      playing = false; pauseAll();
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      say("Lecture ou export interrompu : " + (error.message || error));
+    } finally {
+      cancelAnimationFrame(raf);
+      playing = false; exporting = false; pauseAll();
+      if (audioDestination && selectedAudioNodes.length) {
+        for (const node of selectedAudioNodes) { try { node.gain.disconnect(audioDestination); } catch {} }
+      }
+      if (stream) stream.getTracks().forEach(track => track.stop());
+      renderTimeline();
+    }
+  }
+
+  function addGeneratedVideo(video) {
+    if (!video || !video.currentSrc) { say("Le clip IA n’est pas encore prêt."); return; }
+    say("Ajout du clip IA au montage…");
+    fetch(video.currentSrc).then(response => {
+      if (!response.ok) throw new Error("Le clip généré n’est plus disponible.");
+      return response.blob();
+    }).then(blob => {
+      const name = "plan-ia-" + new Date().toISOString().replace(/[:.]/g, "-") + (blob.type.includes("mp4") ? ".mp4" : ".webm");
+      return addVideo({ name, type: blob.type }, URL.createObjectURL(blob));
+    }).then(() => {
+      location.hash = "montage";
+      say("Clip IA ajouté à la fin de la piste.");
+    }).catch(error => say("Impossible d’ajouter ce clip : " + error.message));
+  }
+
+  $("import-media").addEventListener("click", () => mediaInput.click());
+  mediaInput.addEventListener("change", () => importFiles([...mediaInput.files]));
+  $("import-music").addEventListener("click", () => musicInput.click());
+  musicInput.addEventListener("change", async () => { const f = musicInput.files?.[0]; if (f) await setSoundtrack(f); musicInput.value = ""; });
+  $("remove-music").addEventListener("click", () => {
+    if (!soundtrack || playing) return;
+    const node = audioNodes.get(soundtrack);
+    if (node) { try { node.source.disconnect(); node.gain.disconnect(); } catch {} audioNodes.delete(soundtrack); }
+    URL.revokeObjectURL(soundtrack.url); soundtrack = null; soundtrackUrl = ""; syncSoundtrackUI(); say("Piste audio retirée.");
+  });
+  $("music-volume").addEventListener("input", () => {
+    if (soundtrack) soundtrack.element.volume = Number($("music-volume").value) / 100;
+    const node = soundtrack && audioNodes.get(soundtrack);
+    if (node) node.gain.gain.value = Number($("music-volume").value) / 100;
+    $("music-volume-value").textContent = $("music-volume").value + "%";
+  });
+  $("add-title-card").addEventListener("click", addTitleCard);
+  $("clear-scenes").addEventListener("click", clearScenes);
+  $("preview-play").addEventListener("click", () => playTimeline(false));
+  $("preview-stop").addEventListener("click", () => { if (playing) { playing = false; playToken++; cancelAnimationFrame(raf); pauseAll(); say("Lecture arrêtée."); } });
+  $("export-video").addEventListener("click", () => playTimeline(true));
+  $("split-scene").addEventListener("click", splitSelected);
+  $("delete-scene").addEventListener("click", removeScene);
+  $("duplicate-scene").addEventListener("click", () => duplicateScene(selected));
+  $("move-up").addEventListener("click", () => moveScene(selected, -1));
+  $("move-down").addEventListener("click", () => moveScene(selected, 1));
+  projectInput.addEventListener("change", () => { const f = projectInput.files?.[0]; if (f) loadProject(f); });
+  $("save-project").addEventListener("click", saveProject);
+  $("scene-start").addEventListener("change", syncSceneControls);
+  $("scene-end").addEventListener("change", syncSceneControls);
+  $("scene-duration").addEventListener("change", syncSceneControls);
+  ["scene-title", "scene-caption", "scene-filter", "scene-fit", "scene-transition"].forEach(id => {
+    $(id).addEventListener(id.includes("title") || id.includes("caption") ? "input" : "change", syncSceneControls);
+  });
+  $("output-aspect").addEventListener("change", setCanvasSize);
+  $("output-resolution").addEventListener("change", setCanvasSize);
+  $("playhead").addEventListener("input", () => { if (!playing) drawCurrent(); });
+  $("send-to-editor").addEventListener("click", () => addGeneratedVideo($("video")));
+  const dropZone = $("montage");
+  dropZone.addEventListener("dragover", event => { event.preventDefault(); dropZone.classList.add("drop-active"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drop-active"));
+  dropZone.addEventListener("drop", event => { event.preventDefault(); dropZone.classList.remove("drop-active"); importFiles([...event.dataTransfer.files]); });
+  window.MiaMontage = { addGeneratedVideo };
+  setCanvasSize();
+  syncSoundtrackUI();
+  renderTimeline();
+  updateReadout(0);
+})()
