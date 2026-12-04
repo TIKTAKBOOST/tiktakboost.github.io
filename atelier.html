@@ -28,8 +28,7 @@
   <input id="music-file" class="visually-hidden" type="file" accept="audio/*" aria-label="Choisir une piste musicale">
   <input id="project-file" class="visually-hidden" type="file" accept="application/json,.json" aria-label="Choisir un fichier de projet Mia">
   <p id="montage-status" class="montage-status" role="status" aria-live="polite">Importe les plans générés ou tes fichiers pour commencer.</p>
-  <div class="montage-grid">
-    <section class="montage-panel" aria-label="Aperçu du film">
+  <div class="montage-grid"><section class="montage-panel" aria-label="Aperçu du film">
       <div class="preview-wrap"><canvas id="montage-canvas" width="1280" height="720" aria-label="Aperçu du montage"></canvas><div id="preview-empty" class="preview-empty" hidden></div></div>
       <div class="transport">
         <button id="preview-play" type="button" disabled>Lire</button>
@@ -45,8 +44,21 @@
           <select id="output-resolution"><option value="720">720p · conseillé sur mobile</option><option value="1080">1080p · plus lourd</option></select>
         </label>
       </div>
-    </section>
-    <section class="montage-panel" aria-label="Réglages du plan sélectionné">
+    </section></div>
+  <div class="media-bin-wrap"><div class="timeline-head"><h3>Médias importés</h3><span class="small-note">Sources du projet</span></div><div id="media-bin" class="media-bin" aria-label="Médias importés"></div></div>
+  <div class="timeline-head"><h3>Timeline de montage</h3><span id="scene-count" class="small-note">0 plan · 00:00.0</span></div>
+  <div class="timeline-controls"><label for="timeline-zoom">Zoom timeline</label><input id="timeline-zoom" type="range" min="10" max="96" step="2" value="44" aria-label="Zoom de la timeline"><span id="timeline-scale-readout">44 px/s</span><button id="timeline-split" type="button" disabled>Couper au curseur</button></div>
+  <div id="timeline-viewport" class="timeline-viewport" aria-label="Timeline image et son">
+    <div id="timeline-track" class="timeline-track" aria-label="Plans dans l’ordre du montage">
+      <div id="timeline-ruler" class="timeline-ruler"></div><div id="timeline-playhead" class="timeline-playhead" aria-hidden="true"></div>
+      <div class="timeline-lanes">
+        <div class="timeline-lane"><div class="track-label">VIDÉO · V1</div><div id="video-track" class="timeline-content video-track"></div></div>
+        <div class="timeline-lane audio-lane"><div class="track-label">MUSIQUE · A1</div><div id="audio-track" class="timeline-content audio-track"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="music-row"><strong>Piste musicale</strong><span id="music-name" class="music-name">Aucune piste audio importée</span><label for="music-volume">Volume <span id="music-volume-value">60%</span></label><input id="music-volume" type="range" min="0" max="100" value="60" disabled><button id="remove-music" type="button" disabled>Retirer la musique</button></div>
+  <section class="montage-panel" aria-label="Réglages du plan sélectionné">
       <h3 id="selected-label">Aucun plan sélectionné</h3>
       <p class="small-note">Sélectionne un plan dans la piste pour modifier ses points de coupe, son texte ou son apparence.</p>
       <div class="settings-grid">
@@ -73,13 +85,10 @@
         <button id="delete-scene" type="button" disabled>Retirer</button>
       </div>
     </section>
-  </div>
-  <section class="montage-panel mia-copilot" aria-labelledby="copilot-title"><div class="copilot-heading"><div><p class="step-kicker">ASSISTANT DE MONTAGE</p><h3 id="copilot-title">Demander une retouche à Mia</h3><p class="small-note">Mia reçoit ta consigne, les noms et réglages des plans, mais ne regarde pas encore leurs images. Donne des noms de fichiers descriptifs pour l’aider à les ordonner. Les vidéos restent dans ton navigateur.</p></div><span class="copilot-badge">Mia · IA</span></div><form id="editor-ai-form"><label for="editor-ai-prompt">Que veux-tu modifier ?</label><textarea id="editor-ai-prompt" maxlength="1200" required placeholder="Exemple : assemble les clips dans l’ordre d’une histoire, donne un rendu cinéma et ajoute un carton titre au début."></textarea><div class="copilot-actions"><button id="editor-ai-submit" class="montage-primary" type="submit">Préparer les retouches</button><button id="editor-ai-undo" type="button" disabled>Annuler la dernière intervention</button></div></form><p id="editor-ai-status" class="montage-status" role="status" aria-live="polite">Mia peut réordonner les clips, régler les coupes, titres, sous-titres, filtres, transitions et format.</p><div id="editor-ai-plan" class="ai-plan" hidden><h4>Retouches proposées</h4><p id="editor-ai-message"></p><ol id="editor-ai-actions"></ol><div class="copilot-actions"><button id="editor-ai-apply" class="montage-primary" type="button">Appliquer au montage</button><button id="editor-ai-cancel" type="button">Garder le montage actuel</button></div></div></section>
-  <div class="timeline-head"><h3>Piste de scènes</h3><span id="scene-count" class="small-note">0 plan · 00:00.0</span></div>
-  <div id="timeline-track" class="timeline-track" aria-label="Plans dans l’ordre du montage"></div>
+    <section class="montage-panel mia-copilot" aria-labelledby="copilot-title"><div class="copilot-heading"><div><p class="step-kicker">ASSISTANT DE MONTAGE</p><h3 id="copilot-title">Demander une retouche à Mia</h3><p class="small-note">Mia reçoit ta consigne, les noms et réglages des plans, mais ne regarde pas encore leurs images. Donne des noms de fichiers descriptifs pour l’aider à les ordonner. Les vidéos restent dans ton navigateur.</p></div><span class="copilot-badge">Mia · IA</span></div><form id="editor-ai-form"><label for="editor-ai-prompt">Que veux-tu modifier ?</label><textarea id="editor-ai-prompt" maxlength="1200" required placeholder="Exemple : assemble les clips dans l’ordre d’une histoire, donne un rendu cinéma et ajoute un carton titre au début."></textarea><div class="copilot-actions"><button id="editor-ai-submit" class="montage-primary" type="submit">Préparer les retouches</button><button id="editor-ai-undo" type="button" disabled>Annuler la dernière intervention</button></div></form><p id="editor-ai-status" class="montage-status" role="status" aria-live="polite">Mia peut réordonner les clips, régler les coupes, titres, sous-titres, filtres, transitions et format.</p><div id="editor-ai-plan" class="ai-plan" hidden><h4>Retouches proposées</h4><p id="editor-ai-message"></p><ol id="editor-ai-actions"></ol><div class="copilot-actions"><button id="editor-ai-apply" class="montage-primary" type="button">Appliquer au montage</button><button id="editor-ai-cancel" type="button">Garder le montage actuel</button></div></div></section>
+  
   <div id="export-final" class="montage-panel export-panel">
     <p class="step-kicker">ÉTAPE 03 · LIVRAISON</p><h3>Télécharger le film final</h3><p class="small-note">Choisis le format et la résolution dans les réglages de l’éditeur, puis lance l’export. Le navigateur propose MP4 ou WebM selon les formats disponibles sur l’appareil.</p>
-    <div class="music-row"><strong>Piste musicale</strong><span id="music-name" class="music-name">Aucune piste audio importée</span><label for="music-volume">Volume <span id="music-volume-value">60%</span></label><input id="music-volume" type="range" min="0" max="100" value="60" disabled><button id="remove-music" type="button" disabled>Retirer la musique</button></div>
     <p class="small-note">Les médias importés restent dans ton navigateur. Le fichier projet conserve le découpage et les réglages, pas les vidéos : réimporte les fichiers sources avant de rouvrir le projet.</p>
     <div class="montage-toolbar"><button id="export-video" class="montage-primary" type="button" disabled>Exporter le film</button></div>
     <div class="export-progress" id="export-progress" aria-hidden="true"><span></span></div>
