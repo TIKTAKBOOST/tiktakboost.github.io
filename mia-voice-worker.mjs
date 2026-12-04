@@ -84,7 +84,7 @@ self.addEventListener("message", event => {
         return;
     }
     const {id, text} = event.data || {};
-    if (!Number.isSafeInteger(id) || typeof text !== "string" || !text.trim() || text.length > 300) return;
+    if (!Number.isSafeInteger(id) || typeof text !== "string" || !text.trim() || text.length > 600) return;
     queue = queue.then(async () => {
         try {
             const model = await loadModel();
