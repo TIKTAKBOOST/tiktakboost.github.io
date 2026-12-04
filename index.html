@@ -1376,7 +1376,7 @@ function miaLiveCaption(text){const el=document.getElementById("mia-live-subtitl
 const MiaAudioContext = globalThis.AudioContext || globalThis.webkitAudioContext;
 const canUseLocalVoice = !nativeVoice && Boolean(MiaAudioContext && globalThis.Worker && globalThis.WebAssembly);
 let localVoiceWorker;
-let localVoiceFailed = false;
+let localVoiceRetryAfter = 0;
 let localVoiceJob;
 let localVoiceSource;
 let localVoiceId = 0;
@@ -1385,7 +1385,7 @@ function enableMiaVoice() {
     try {
         voiceContext ||= new MiaAudioContext();
         if (voiceContext.state !== "running") void voiceContext.resume().catch(() => {});
-    } catch { localVoiceFailed = true; }
+    } catch { localVoiceRetryAfter = Date.now() + 20000; }
 }
 document.addEventListener("pointerup", enableMiaVoice, true);
 document.addEventListener("keydown", enableMiaVoice, true);
@@ -1425,20 +1425,20 @@ function playLocalMiaVoice(utterance, fallback) {
     function fail() {
         if (currentUtterance !== utterance) return;
         stopLocalMiaVoice();
-        localVoiceFailed = true;
+        localVoiceRetryAfter = Date.now() + 20000;
         localVoiceWorker?.terminate();
         localVoiceWorker = undefined;
         fallback();
     }
     try {
         if (!localVoiceWorker) {
-            localVoiceWorker = new Worker("./mia-voice-worker.mjs?v=siwis1", { type: "module", name: "mia-siwis" });
+            localVoiceWorker = new Worker("./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
             localVoiceWorker.onmessage = ({ data }) => {
                 if (data?.id === localVoiceJob?.id) localVoiceJob.receive(data);
             };
             localVoiceWorker.onerror = () => localVoiceJob?.fail();
         }
-        localVoiceJob = {id, fail, timer: setTimeout(fail, 45000), receive(message) {
+        localVoiceJob = {id, fail, timer: setTimeout(fail, 90000), receive(message) {
             if (currentUtterance !== utterance) return;
             if (message.error || !(message.audio instanceof Float32Array) || !message.audio.length) { fail(); return; }
             clearTimeout(localVoiceJob.timer);
@@ -1815,7 +1815,7 @@ function speak(content) {
         return;
     }
 
-    const useNaturalVoice = canUseLocalVoice && !localVoiceFailed && Boolean(voiceContext);
+    const useNaturalVoice = canUseLocalVoice && Date.now() >= localVoiceRetryAfter && Boolean(voiceContext);
     const utterance = nativeVoice || !globalThis.SpeechSynthesisUtterance
         ? {text: cleanText} : new SpeechSynthesisUtterance(cleanText);
     utterance.lang = "fr-FR";
