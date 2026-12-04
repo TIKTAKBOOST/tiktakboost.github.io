@@ -2051,6 +2051,22 @@ function startBargeRecognition(utterance) {
         })).filter(row => row.text);
         const candidate = selected.map(row => row.text).join(" ").slice(0, 4000);
         if (!candidate) return;
+        const instantSafety = immediateSafetyResponse(candidate);
+        if (instantSafety) {
+            const interrupted = spokenReply;
+            if (interrupted) interrupted.state = "En pause";
+            streamQueue = [];
+            voiceInterrupted = true;
+            silenceMia(true);
+            voiceChoice = null;
+            byId("mia-barge-choice").hidden = true;
+            byId("mia-barge-question").value = "";
+            renderVoiceCatalog();
+            closeBargeRecognition();
+            byId("message").value = candidate;
+            byId("composer").requestSubmit();
+            return;
+        }
         const final = selected.every(row => row.final);
         const keys = candidate.split(/\s+/).map(bargeWord).filter(Boolean);
         const phrase = keys.join(" ");
