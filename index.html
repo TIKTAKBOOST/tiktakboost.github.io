@@ -1621,14 +1621,14 @@ function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
     const next = streamQueue.shift();
     let cut = next.length;
-    if (cut > 550) {
-        const head = next.slice(0, 550);
+    if (cut > 1150 {
+        const head = next.slice(0, 1150);
         const sentences = [...head.matchAll(/[.!?…](?:[»”"])?(?=\s|$)/g)];
         const lastSentence = sentences.at(-1);
         if (lastSentence) cut = lastSentence.index + lastSentence[0].length;
         else {
             cut = head.lastIndexOf(" ");
-            if (cut < 1) cut = 540;
+            if (cut < 1) cut = 1100;
         }
     }
     if (cut < next.length) streamQueue.unshift(next.slice(cut).trim());
@@ -1706,7 +1706,7 @@ function playMiaBuffer(utterance, buffer, offset = 0) {
 }
 function getMiaVoiceWorker() {
     if (!localVoiceWorker) {
-        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-continuous1" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
+        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-continuous2" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
         localVoiceWorker.onmessage = ({ data }) => {
             if (localVoiceJob && data?.id === localVoiceJob.id) localVoiceJob.receive(data);
         };
