@@ -1407,12 +1407,37 @@ let localVoiceId = 0;
 function enableMiaVoice() {
     if (!canUseLocalVoice || !byId("voice").checked) return;
     try {
-        voiceContext ||= new MiaAudioContext();
+        if (!voiceContext || voiceContext.state === "closed") voiceContext = new MiaAudioContext();
         if (voiceContext.state !== "running") void voiceContext.resume().catch(() => {});
+        return voiceContext;
     } catch { localVoiceRetryAfter = Date.now() + 20000; }
 }
 document.addEventListener("pointerup", enableMiaVoice, true);
 document.addEventListener("keydown", enableMiaVoice, true);
+// Une première question dictée ne produit pas toujours un clic préalable.
+async function playPreferredMiaVoice(utterance, fallback) {
+    const context = enableMiaVoice();
+    if (!context) { fallback(); return; }
+    if (context.state !== "running") {
+        status("Si le son est bloqué, touche ou clique dans la page pour entendre Mia.");
+        await new Promise(resolve => {
+            const finish = () => {
+                clearTimeout(timer);
+                context.removeEventListener("statechange", changed);
+                resolve();
+            };
+            const changed = () => {
+                if (context.state === "running" || context.state === "closed") finish();
+            };
+            const timer = setTimeout(finish, 1800);
+            context.addEventListener("statechange", changed);
+            changed();
+        });
+    }
+    if (currentUtterance !== utterance) return;
+    if (context.state !== "running") { fallback(); return; }
+    playLocalMiaVoice(utterance, fallback);
+}
 function stopLocalMiaVoice() {
     if (localVoiceJob) clearTimeout(localVoiceJob.timer);
     localVoiceJob = undefined;
@@ -1426,6 +1451,7 @@ function stopLocalMiaVoice() {
     voiceMeter = undefined;
 }
 function playMiaBuffer(utterance, buffer, offset = 0) {
+    if (browserDialogue && voiceContext?.state !== "running") throw Error("Lecture audio bloquée");
     voiceMeter = voiceContext.createAnalyser();
     sampleBuffer = new Uint8Array(voiceMeter.fftSize);
     const source = voiceContext.createBufferSource();
@@ -1965,7 +1991,8 @@ function speak(content) {
         }, 500);
         speechSynthesis.speak(utterance);
     };
-    if (useNaturalVoice) playLocalMiaVoice(utterance, playBrowserFrench);
+    if (browserDialogue && canUseLocalVoice) void playPreferredMiaVoice(utterance, playBrowserFrench);
+    else if (useNaturalVoice) playLocalMiaVoice(utterance, playBrowserFrench);
     else playBrowserFrench();
 }
 
