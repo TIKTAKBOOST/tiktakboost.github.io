@@ -1895,6 +1895,13 @@ function offerVoiceChoice() {
     if (!voiceChoice.entry) voiceChoice.entry = createCatalogEntry(voiceChoice.next, voiceChoice.final ? "En attente" : "Brouillon");
     byId("mia-barge-question").value = voiceChoice.next;
     byId("mia-barge-choice").hidden = true;
+    if (!voiceChoice.final) {
+        webDraftNeedsConfirmation=true;
+        selectVoiceChoice("continue");
+        refresh();
+        status("Transcription à confirmer dans les messages. Mia reprend sa réponse.");
+        return;
+    }
     // Après la fin de la parole, traiter automatiquement la question entendue,
     // puis reprendre la réponse interrompue avec son audio et ses segments restants.
     status("Mia a terminé l’écoute. Elle répond, puis reprend la conversation.");
@@ -1982,11 +1989,11 @@ function handleSpokenChoice(text) {
 
 function startBargeRecognition(utterance) {
     if (!browserDialogue || !session || document.hidden || !SpeechRecognition ||
-        !spokenReply || voiceChoice || browserBarge || recognition) return;
+        !spokenReply || voiceChoice || browserBarge || recognition || webDraftNeedsConfirmation) return;
 
     let rec;
     try { rec = new SpeechRecognition(); } catch { return; }
-    const state = {rec, own: utterance.text, last: "", pause: null, watchdog: null, stopping: false};
+    const state = {rec, own: utterance.text, last: "", pause: null, watchdog: null, stopping: false, speechEnded: false};
     browserBarge = state;
     rec.lang = "fr-FR";
     rec.continuous = true;
@@ -2005,8 +2012,14 @@ function startBargeRecognition(utterance) {
         }, ms);
     }
 
-    rec.onspeechstart = () => { if (!state.stopping) clearTimeout(state.pause); };
-    rec.onspeechend = () => settleSoon(350);
+    rec.onspeechstart = () => {
+        state.speechEnded=false;
+        if (!state.stopping) clearTimeout(state.pause);
+    };
+    rec.onspeechend = () => {
+        state.speechEnded=true;
+        settleSoon(voiceChoice?.final ? 0 : 350);
+    };
     rec.onend = () => {
         if (browserBarge === state) closeBargeRecognition({offer: Boolean(voiceChoice), announce: true});
     };
@@ -2032,7 +2045,8 @@ function startBargeRecognition(utterance) {
         const keys = candidate.split(/\s+/).map(bargeWord).filter(Boolean);
         const phrase = keys.join(" ");
         const ownKeys = new Set(state.own.split(/\s+/).map(bargeWord));
-        const novel = new Set(keys.filter(word => word.length >= 3 && !ownKeys.has(word) && word !== "mia"));
+        const filler = new Set(["mia","les","des","une","du","dans","avec","pour","est","sont","mon","ton","son","ses","mes","tes","ces","sur","par","elle","ils","qui","que","quel","quelle","aux","nous","vous","cest","pas"]);
+        const novel = new Set(keys.filter(word => word.length >= 3 && !ownKeys.has(word) && !filler.has(word)));
         const addressed = keys[0] === "mia";
         const sharedInterim = state.last && (phrase === state.last ||
             phrase.startsWith(state.last + " ") || state.last.startsWith(phrase + " "));
@@ -2050,11 +2064,12 @@ function startBargeRecognition(utterance) {
         }
         if (!voiceChoice) {
             const sufficientlyDistinct = novel.size >= 2 && novel.size / new Set(keys).size >= 0.42;
-            const credibleFinal = final && (sufficientlyDistinct || (addressed && novel.size >= 1));
-            const sharedInterim = state.last && (phrase === state.last ||
-                phrase.startsWith(state.last + " ") || state.last.startsWith(phrase + " "));
-            const credibleInterim = !final && (sufficientlyDistinct ||
-                (addressed && novel.size >= 1) || (novel.size >= 1 && sharedInterim));
+            const shortQuestion = novel.size >= 1 && /^(pourquoi|comment|quand|combien|lequel|laquelle)$/.test(phrase);
+            const explicitlyDirected = addressed && novel.size >= 1;
+            const credibleFinal = final && (sufficientlyDistinct || explicitlyDirected || shortQuestion);
+            const credibleInterim = !final && (explicitlyDirected ||
+                (sufficientlyDistinct && (sharedInterim || novel.size >= 3)));
+            // Un bruit ou des mots provisoires isolés ne suffisent pas à couper Mia.
             state.last = phrase;
             if (!credibleFinal && !credibleInterim) return;
 
@@ -2074,7 +2089,7 @@ function startBargeRecognition(utterance) {
             voiceChoice.next = candidate;
             voiceChoice.final = final;
         }
-        settleSoon(final ? 650 : 1200);
+        settleSoon(final ? (state.speechEnded ? 0 : 650) : (state.speechEnded ? 350 : 1200));
     };
     try { rec.start(); } catch { closeBargeRecognition(); }
 }
@@ -2327,7 +2342,8 @@ function stopMicrophone() {
 
 function scheduleListening() {
     clearTimeout(listenTimer);
-    if (!session || busy || currentUtterance || streamQueue.length || (voiceChoice && !voiceChoice.ready)) return;
+    if (!session || busy || currentUtterance || streamQueue.length || (voiceChoice && !voiceChoice.ready) ||
+        (browserDialogue && webDraftNeedsConfirmation)) return;
     const now = performance.now();
     const afterVoice = lastSpokenAt > 0 && now - lastSpokenAt < WEB_ECHO_GUARD;
     const delay = browserDialogue
@@ -2399,7 +2415,8 @@ function handleVoiceCommand(text) {
 
 function startListening() {
 
-    if (!session || busy || recognition || currentUtterance || streamQueue.length || !SpeechRecognition || (voiceChoice && !voiceChoice.ready)) return;
+    if (!session || busy || recognition || currentUtterance || streamQueue.length || !SpeechRecognition || (voiceChoice && !voiceChoice.ready) ||
+        (browserDialogue && webDraftNeedsConfirmation)) return;
     if ((browserDialogue ? performance.now() < webListenHoldUntil : performance.now() - lastSpokenAt < 1200) ||
         (!nativeVoice && Boolean(globalThis.speechSynthesis?.speaking))) {
         scheduleListening();
@@ -3081,6 +3098,12 @@ function restoreMicAfterClosingMessages(){
     refresh();
     startListening();
 }
+byId("message").addEventListener("input",()=>{
+    if(!browserDialogue || !webDraftNeedsConfirmation || byId("message").value.trim()) return;
+    webDraftNeedsConfirmation=false;
+    refresh();
+    scheduleListening();
+});
 byId("message").value="";
 refresh();reportAvailability();
 /* Au chargement, Mia demande l'autorisation du microphone et commence à écouter.
