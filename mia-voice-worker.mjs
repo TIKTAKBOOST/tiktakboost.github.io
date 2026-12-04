@@ -26,9 +26,9 @@ async function getAsset(url, cacheModel = false) {
     return bytes;
 }
 let pendingModel;
-async function loadModel() {
+async function loadModel(cachedModel) {
     if (!pendingModel) {
-        pendingModel = Promise.all([getAsset(voiceBase, true), getAsset(voiceBase + ".json"),
+        pendingModel = Promise.all([cachedModel ? cachedModel.arrayBuffer() : getAsset(voiceBase, true), getAsset(voiceBase + ".json"),
             getAsset(piperBase + ".wasm"), getAsset(piperBase + ".data")])
             .then(async ([model, config, wasmBinary, data]) => ({
                 session: await ort.InferenceSession.create(model, { executionProviders: ["wasm"] }),
@@ -55,6 +55,13 @@ async function phonemize(text, model) {
 }
 let queue = Promise.resolve();
 self.addEventListener("message", event => {
+    if (event.data?.type === "prepare-cached") {
+        // Au démarrage, ne charger que si les poids sont déjà sur cet appareil.
+        void caches.match(voiceBase, {cacheName}).then(hit => {
+            if (hit) return loadModel(hit);
+        }).catch(() => {});
+        return;
+    }
     if (event.data?.type === "prepare") {
         void loadModel().catch(() => {});
         return;

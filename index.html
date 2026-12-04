@@ -1586,7 +1586,7 @@ function playMiaBuffer(utterance, buffer, offset = 0) {
 }
 function getMiaVoiceWorker() {
     if (!localVoiceWorker) {
-        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-timing2" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
+        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-timing3" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
         localVoiceWorker.onmessage = ({ data }) => {
             if (localVoiceJob && data?.id === localVoiceJob.id) localVoiceJob.receive(data);
         };
@@ -1597,13 +1597,25 @@ function getMiaVoiceWorker() {
     }
     return localVoiceWorker;
 }
+function canPrepareMiaVoiceAhead() {
+    return browserDialogue && canUseLocalVoice && !visualMiaBubble && !document.hidden &&
+        navigator.onLine && byId("voice").checked && !navigator.connection?.saveData &&
+        !/^(slow-)?2g$/.test(navigator.connection?.effectiveType || "");
+}
 function prepareMiaVoiceForReply() {
-    // Ne rien télécharger à l'ouverture. Commencer en parallèle du serveur,
-    // uniquement pour la première réponse parlée du navigateur.
-    if (!browserDialogue || !canUseLocalVoice || visualMiaBubble || localVoiceWorker ||
-        !navigator.onLine || !byId("voice").checked || navigator.connection?.saveData ||
-        /^(slow-)?2g$/.test(navigator.connection?.effectiveType || "")) return;
+    if (!canPrepareMiaVoiceAhead() || localVoiceWorker) return;
     try { getMiaVoiceWorker().postMessage({type:"prepare"}); } catch {}
+}
+async function prepareCachedMiaVoice() {
+    if (!canPrepareMiaVoiceAhead() || localVoiceWorker || !globalThis.caches) return;
+    // Le premier affichage ne force jamais le téléchargement du modèle vocal.
+    const url = "https://huggingface.co/rhasspy/piper-voices/resolve/9642c3d66c983be64ac78d7c95eaa30aee17f638/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx";
+    try {
+        const hit = await caches.match(url,{cacheName:"mia-piper-siwis-9642c3d"});
+        if (hit && canPrepareMiaVoiceAhead() && !localVoiceWorker) {
+            getMiaVoiceWorker().postMessage({type:"prepare-cached"});
+        }
+    } catch {}
 }
 function playLocalMiaVoice(utterance, fallback) {
     const cached = resumedAudio;
@@ -2394,6 +2406,10 @@ function startListening() {
                 .join(" ").trim();
         }
 
+        if (!voiceChoice && transcript.split(/\s+/).filter(Boolean).length >= 2 &&
+            !webWelcomeUtterance && performance.now() - webWelcomeEndedAt >= 700) {
+            prepareMiaVoiceForReply();
+        }
         if (!voiceChoice) byId("message").value = transcript.slice(0, 4000);
         status("Mia a entendu : " + transcript.slice(0, 90));
 
@@ -3139,6 +3155,10 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
     head.renderer.render(head.scene,head.camera);
     root.classList.add('mia-3d-active');
     tryWebWelcome();
+    if (browserDialogue && !visualMiaBubble) {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(prepareCachedMiaVoice,{timeout:1500});
+      else setTimeout(prepareCachedMiaVoice,350);
+    }
     if(root.classList.contains('speaking')) { try { head.lookAtCamera(700); head.speakWithHands?.(); } catch {} }
     document.addEventListener('visibilitychange',()=>{try{if(document.hidden)head.stop();else head.start();}catch{}});
   }catch(error){
