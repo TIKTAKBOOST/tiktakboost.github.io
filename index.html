@@ -2777,6 +2777,18 @@ byId("composer").onsubmit = async event => {
     const instantSafety = immediateSafetyResponse(question);
     if (instantSafety) {
         turnVersion++;
+        voiceChoice = null;
+        resumedAudio = null;
+        byId("mia-barge-choice").hidden = true;
+        byId("mia-barge-question").value = "";
+        closeBargeRecognition();
+        if (recognition) {
+            const stoppedRecognition = recognition;
+            recognition = null;
+            stoppedRecognition.onend = stoppedRecognition.onresult = stoppedRecognition.onerror = null;
+            try { stoppedRecognition.abort(); } catch {}
+        }
+        listening = false;
         if (pending) {
             const interruptedRequest = pending;
             pending = null;
