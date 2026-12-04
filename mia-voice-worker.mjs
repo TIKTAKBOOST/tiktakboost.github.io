@@ -8,11 +8,12 @@ ort.env.wasm.numThreads = 1;
 const runtimeBase = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
 ort.env.wasm.wasmPaths = runtimeBase;
 const cacheName = "mia-piper-siwis-9642c3d";
-async function getAsset(url, cacheModel = false) {
+const runtimeCacheName = "mia-piper-runtime-ort122-v1";
+async function getAsset(url, cacheModel = false, cacheRuntime = false) {
     let cache;
-    if (cacheModel) {
+    if (cacheModel || cacheRuntime) {
         try {
-            cache = await caches.open(cacheName);
+            cache = await caches.open(cacheModel ? cacheName : runtimeCacheName);
             const hit = await cache.match(url);
             if (hit) return await hit.arrayBuffer();
         } catch {cache = undefined;}
@@ -21,8 +22,13 @@ async function getAsset(url, cacheModel = false) {
     if (!response.ok) throw new Error("Ressource vocale indisponible : " + response.status);
     const bytes = await response.arrayBuffer();
     if (cache) {
-        // Best effort: private browsing and low-storage phones can still play.
-        try { await cache.put(url, new Response(bytes)); } catch {}
+        // Les petits fichiers vocaux peuvent être gardés pendant que la lecture se prépare.
+        // La mise en cache n’est jamais nécessaire pour pouvoir parler.
+        try {
+            const saved = cache.put(url, new Response(bytes));
+            if (cacheModel) await saved;
+            else void saved.catch(() => {});
+        } catch {}
     }
     return bytes;
 }
@@ -31,7 +37,7 @@ let pendingRuntime;
 function prepareRuntime() {
     // Télécharger le moteur et le modèle en parallèle, sans changer de version.
     if (!pendingRuntime) {
-        pendingRuntime = getAsset(runtimeBase + "ort-wasm-simd-threaded.wasm")
+        pendingRuntime = getAsset(runtimeBase + "ort-wasm-simd-threaded.wasm", false, true)
             .then(bytes => { ort.env.wasm.wasmBinary = bytes; })
             .catch(() => { pendingRuntime = undefined; });
     }
@@ -39,8 +45,8 @@ function prepareRuntime() {
 }
 async function loadModel(cachedModel, earlyRuntime = false) {
     if (!pendingModel) {
-        pendingModel = Promise.all([cachedModel ? cachedModel.arrayBuffer() : getAsset(voiceBase, true), getAsset(voiceBase + ".json"),
-            getAsset(piperBase + ".wasm"), getAsset(piperBase + ".data"), earlyRuntime ? prepareRuntime() : undefined])
+        pendingModel = Promise.all([cachedModel ? cachedModel.arrayBuffer() : getAsset(voiceBase, true), getAsset(voiceBase + ".json",false,earlyRuntime),
+            getAsset(piperBase + ".wasm",false,earlyRuntime), getAsset(piperBase + ".data",false,earlyRuntime), earlyRuntime ? prepareRuntime() : undefined])
             .then(async ([model, config, wasmBinary, data]) => ({
                 session: await ort.InferenceSession.create(model, { executionProviders: ["wasm"] }),
                 config: JSON.parse(new TextDecoder().decode(config)),
