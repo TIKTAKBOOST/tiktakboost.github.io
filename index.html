@@ -1148,29 +1148,10 @@ function createEngine() {
         if (data.type === "partial" && pending) {
             if (!preview) {
                 preview = addMessage("assistant", "");
-                if (browserDialogue && spokenReply) {
-                    spokenReply.liveTranscript = {
-                        text: "",
-                        shown: 0,
-                        cursor: 0,
-                        node: preview.lastChild
-                    };
-                }
+                preview.append(document.createTextNode(""));
             }
-            const transcript = spokenReply?.liveTranscript;
-            if (transcript && byId("voice").checked && !voiceInterrupted) {
-                transcript.text = data.text;
-            } else {
-                preview.lastChild.textContent = data.text;
-            }
+            preview.lastChild.textContent = data.text;
             byId("conversation").scrollTop = byId("conversation").scrollHeight;
-            const rest = data.text.slice(spoken.length);
-            const chunk = miaStreamingSpeechChunk(rest, !spoken);
-            if (chunk && byId("voice").checked && !voiceInterrupted) {
-                spoken += chunk;
-                streamQueue.push(chunk.trim());
-                playStream();
-            }
             return;
         }
         if (data.type === "answer" || data.type === "error") clearTimeout(responseTimer);
@@ -1636,37 +1617,22 @@ function firstMiaVoiceCut(text) {
     const wordBoundary = text.lastIndexOf(" ", 115);
     return wordBoundary >= 64 ? wordBoundary : text.length;
 }
-function miaStreamingSpeechChunk(rest, first = false) {
-    const sentence = rest.match(/^[\s\S]*?[.!?…](?=\s|$)/);
-    if (sentence) return sentence[0];
-    if (first && rest.length >= 38) {
-        const clause = [...rest.matchAll(/[,;:](?=\s)/g)]
-            .find(match => match.index >= 20);
-        if (clause) return rest.slice(0, clause.index + 1);
-        const cut = rest.lastIndexOf(" ", 44);
-        if (cut >= 30) return rest.slice(0, cut);
-    }
-    if (!first && rest.length >= 150) {
-        const cut = rest.lastIndexOf(" ", 120);
-        if (cut >= 80) return rest.slice(0, cut);
-    }
-    return "";
-}
 function playStream() {
     if (currentUtterance || !streamQueue.length || !byId("voice").checked || voiceInterrupted) return;
     const next = streamQueue.shift();
     let cut = next.length;
-    // Démarrer avec une phrase courte, sans changer le contenu ou la voix.
-    if (browserDialogue && spokenReply && !spokenReply.firstSpeechChunk && !resumedAudio) {
-        spokenReply.firstSpeechChunk = true;
-        cut = firstMiaVoiceCut(next);
-    }
-    if (cut > 240) {
-        cut = next.lastIndexOf(" ", 240);
-        if (cut < 1) cut = 240;
+    if (cut > 1150) {
+        const head = next.slice(0, 1150);
+        const sentences = [...head.matchAll(/[.!?…](?:[»”"])?(?=\s|$)/g)];
+        const lastSentence = sentences.at(-1);
+        if (lastSentence) cut = lastSentence.index + lastSentence[0].length;
+        else {
+            cut = head.lastIndexOf(" ");
+            if (cut < 1) cut = 1100;
+        }
     }
     if (cut < next.length) streamQueue.unshift(next.slice(cut).trim());
-    speak(next.slice(0,cut).trim());
+    speak(next.slice(0, cut).trim());
 }
 function miaLiveCaption(text){const el=document.getElementById("mia-live-subtitles");if(el)el.textContent=String(text||"").trim().slice(0,240)||"Parle à Mia pour commencer…";}
 // Défaut web : la même voix française que la vidéo. Le moteur Android natif reste inchangé.
@@ -1740,7 +1706,7 @@ function playMiaBuffer(utterance, buffer, offset = 0) {
 }
 function getMiaVoiceWorker() {
     if (!localVoiceWorker) {
-        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-timing5" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
+        localVoiceWorker = new Worker(browserDialogue ? "./mia-voice-worker.mjs?v=siwis2-continuous1" : "./mia-voice-worker.mjs?v=siwis2", { type: "module", name: "mia-siwis" });
         localVoiceWorker.onmessage = ({ data }) => {
             if (localVoiceJob && data?.id === localVoiceJob.id) localVoiceJob.receive(data);
         };
@@ -2837,20 +2803,8 @@ byId("composer").onsubmit = async event => {
 
         if (catalogEntry) spokenReply = catalogEntry;
         if (liveVoice) miaLiveCaption(answer);
-        const followVoice = Boolean(catalogEntry && byId("voice").checked && !voiceInterrupted && !preview);
-        if (followVoice) {
-            const bubble = addMessage("assistant", "");
-            catalogEntry.liveTranscript = {text: answer, shown: 0, cursor: 0, node: bubble.lastChild};
-            allowMiaTranscriptRead(catalogEntry,bubble);
-        } else if (preview) {
-            const transcript = catalogEntry?.liveTranscript;
-            if (transcript && byId("voice").checked && !voiceInterrupted) {
-                transcript.text = answer;
-                allowMiaTranscriptRead(catalogEntry, preview);
-            } else {
-                preview.lastChild.textContent = answer;
-                if (transcript) updateMiaTranscript(catalogEntry);
-            }
+        if (preview) {
+            preview.lastChild.textContent = answer;
             preview = null;
         } else {
             addMessage("assistant", answer);
