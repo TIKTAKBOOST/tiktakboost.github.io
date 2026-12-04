@@ -2766,7 +2766,7 @@ setTimeout(()=>{if(nativeVoice||document.hidden||!document.getElementById('mia-d
   try{
     const {TalkingHead}=await import('talkinghead');
     const head=new TalkingHead(host,{cameraView: 'head',modelPixelRatio:Math.min(window.devicePixelRatio||1,1.5),modelFPS:24,lipsyncModules:['fr']});
-    await head.showAvatar({url:'/mia-logo-3d.glb?v=20261204',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
+    await head.showAvatar({url:'/mia-logo-3d-clean.glb?v=20261204-clean1',body:'F',avatarMood:'neutral',lipsyncLang:'fr'});
     window.miaTalkingHead=head;
 
     const setMiaFaceMorphs = weights => {
