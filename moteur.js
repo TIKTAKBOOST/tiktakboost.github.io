@@ -21,15 +21,49 @@ self.onmessage=async ({data})=>{
  const send = turns => fetch(endpoint, {
    method: "POST",
    headers: {"Content-Type":"application/json"},
-   body: JSON.stringify({messages:turns, style:"court"}),
+   body: JSON.stringify({messages:turns, style:"court", stream:true}),
    signal: AbortSignal.timeout(45000)
  });
+ const readStream = async response => {
+   if (!response.body) throw Error("Flux de réponse indisponible.");
+   const reader = response.body.getReader();
+   const decoder = new TextDecoder();
+   let buffer = "";
+   let answer = "";
+   const consume = block => {
+     const data = block.split(/\\r?\\n/)
+       .filter(line => line.startsWith("data:"))
+       .map(line => line.slice(5).trimStart())
+       .join("\\n");
+     if (!data || data === "[DONE]") return;
+     let item;
+     try { item = JSON.parse(data); } catch { return; }
+     if (item.error) throw Error(String(item.error));
+     if (typeof item.response === "string" && item.response) {
+       answer += item.response;
+       notify("partial", {text:answer});
+     }
+   };
+   while (true) {
+     const {value, done} = await reader.read();
+     buffer += decoder.decode(value || new Uint8Array(), {stream:!done});
+     const blocks = buffer.split(/\\r?\\n\\r?\\n/);
+     buffer = blocks.pop() || "";
+     for (const block of blocks) consume(block);
+     if (done) break;
+   }
+   if (buffer.trim()) consume(buffer);
+   return answer;
+ };
  let response = await send(messages);
  if ([502, 503, 504].includes(response.status)) {
    response = await send(messages);
  }
  if(!response.ok)throw Error("Service Cloudflare indisponible (HTTP "+response.status+").");
- const result=await response.json();
+ const contentType = response.headers.get("content-type") || "";
+ const result = contentType.includes("text/event-stream")
+   ? {reply:await readStream(response)}
+   : await response.json();
  if(typeof result.reply!=="string"||!result.reply.trim())throw Error("Réponse vide.");
  notify("answer",{answer:result.reply.trim()});
  }catch(e){notify("error",{error:e.message||"Connexion impossible."});}
