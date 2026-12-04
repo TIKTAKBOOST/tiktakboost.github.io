@@ -28,7 +28,7 @@ export default {
       const categories = ["Problème technique", "Question", "Suggestion", "Collaboration", "Autre demande"];
       if (!env.CONTACT_EMAIL)
         return reply({ error: "Contact indisponible" }, 503);
-      if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         return reply({ error: "Adresse e-mail invalide" }, 400);
       if (!categories.includes(category) || !message || message.length > 5000)
         return reply({ error: "Formulaire invalide" }, 400);
