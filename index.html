@@ -970,7 +970,13 @@ function status(message) {
 }
 
 function refresh() {
-    byId("avatar").dataset.state=busy?"thinking":listening?"listening":"idle";
+    const avatar = byId("avatar");
+    avatar.dataset.state=busy?"thinking":listening?"listening":"idle";
+    if (browserDialogue && !visualMiaBubble) {
+        const pill = avatar.querySelector(".live-pill");
+        const label = listening ? "JE T’ÉCOUTE" : "MIA EN DIRECT";
+        if (pill && pill.textContent !== label) pill.textContent = label;
+    }
 
     byId("send").disabled = busy || listening;
     if (nativeVoice) showFiles(miaConnected);
@@ -2281,7 +2287,8 @@ function startListening() {
 
         listening = true;
 
-        status("Microphone activé. Dis « Bonjour Mia » : les mots doivent apparaître dans le champ.");
+        status(browserDialogue ? "Mia t’écoute. Pose directement ta question." :
+            "Microphone activé. Tu peux parler.");
 
         refresh();
 
