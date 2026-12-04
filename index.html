@@ -2758,27 +2758,27 @@ byId("composer").onsubmit = async event => {
     const question = input.value.trim();
 
     if (!question || busy || listening || voiceChoice) return;
-    const drivingWarning = immediateSafetyResponse(question);
-    if (drivingWarning) {
+    const instantSafety = immediateSafetyResponse(question);
+    if (instantSafety) {
         webDraftNeedsConfirmation = false;
         input.value = "";
         addMessage("user", question);
-        addMessage("assistant", drivingWarning);
-        if (!guestMode) history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:drivingWarning}];
+        addMessage("assistant", instantSafety);
+        if (!guestMode) history = [...history.slice(-98), {role:"user", content:question}, {role:"assistant", content:instantSafety}];
         saveHistory();
-        miaLiveCaption(drivingWarning);
+        miaLiveCaption(instantSafety);
         silenceMia();
         streamQueue = [];
         voiceInterrupted = false;
         spoken = "";
         spokenReply = byId("voice").checked && browserDialogue
-            ? createCatalogEntry(question, "Consigne routière") : null;
+            ? createCatalogEntry(question, "Consigne immédiate") : null;
         if (byId("voice").checked) {
-            streamQueue = [drivingWarning];
-            status("Mia s’arrête : conduis d’abord.");
+            streamQueue = [instantSafety];
+            status("Consigne de sécurité immédiate.");
             playStream();
         } else {
-            status("Mia s’arrête : conduis d’abord.");
+            status("Consigne de sécurité immédiate.");
             scheduleListening();
         }
         return;
