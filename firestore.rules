@@ -21,7 +21,7 @@ service cloud.firestore {
     function validMemory(data) {
       return data.keys().hasAll(['text', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['text', 'createdAt', 'updatedAt']) &&
-        data.text is string && data.text.size() > 0 && data.text.size() <= 4000 &&
+        data.text is string && data.text.size() > 0 && data.text.size() <= 180000 &&
         data.createdAt is timestamp && data.updatedAt is timestamp;
     }
 
@@ -89,7 +89,8 @@ service cloud.firestore {
           allow create: if owns(userId) && verified() &&
             validMessage(request.resource.data) &&
             request.resource.data.createdAt == request.time;
-          allow update, delete: if owns(userId) && verified();
+          allow update: if owns(userId) && verified() && validMessage(request.resource.data) && request.resource.data.role == resource.data.role && request.resource.data.createdAt == resource.data.createdAt;
+          allow delete: if owns(userId) && verified();
         }
       }
     }
