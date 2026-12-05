@@ -115,6 +115,53 @@
     ctx.shadowBlur = 0;
   }
 
+  function drawMagicEffect(effect, localTime) {
+    if (!effect || effect === "none") return;
+    const cw = canvas.width, ch = canvas.height;
+    const colors = ["#fff0a8", "#b8ecff", "#f0c7ff", "#ffffff"];
+    ctx.save();
+    if (effect === "sparkles") {
+      for (let i = 0; i < 28; i++) {
+        const x = ((i * .754877666 + .13) % 1) * cw;
+        const y = ((i * .569840291 + localTime * (.012 + (i % 4) * .003)) % 1) * ch;
+        const pulse = (Math.sin(localTime * 4 + i * 2.31) + 1) / 2;
+        const r = Math.max(2, cw * .0035) * (.55 + pulse);
+        ctx.globalAlpha = .15 + pulse * .55;
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.shadowColor = colors[i % colors.length];
+        ctx.shadowBlur = r * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x, y - r * 1.8); ctx.lineTo(x + r * .42, y - r * .42);
+        ctx.lineTo(x + r * 1.8, y); ctx.lineTo(x + r * .42, y + r * .42);
+        ctx.lineTo(x, y + r * 1.8); ctx.lineTo(x - r * .42, y + r * .42);
+        ctx.lineTo(x - r * 1.8, y); ctx.lineTo(x - r * .42, y - r * .42);
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (effect === "glow") {
+      const spots = [[.2,.25,"rgba(255,212,143,.2)"],[.78,.7,"rgba(162,211,255,.18)"],[.72,.2,"rgba(230,177,255,.16)"]];
+      for (const [px,py,color] of spots) {
+        const radius = Math.max(cw,ch) * .38;
+        const gradient = ctx.createRadialGradient(cw*px,ch*py,0,cw*px,ch*py,radius);
+        gradient.addColorStop(0,color); gradient.addColorStop(1,"rgba(255,255,255,0)");
+        ctx.fillStyle = gradient; ctx.fillRect(0,0,cw,ch);
+      }
+    } else if (effect === "confetti") {
+      for (let i = 0; i < 34; i++) {
+        const x = ((i * .618033989 + .09) % 1) * cw;
+        const y = ((i * .367879441 + localTime * (.13 + (i % 5) * .018)) % 1) * ch;
+        const w = Math.max(5, cw * .009), h = Math.max(8, ch * .022);
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(Math.sin(localTime * 2 + i) * .8);
+        ctx.globalAlpha = .34 + .45 * ((Math.sin(localTime * 3 + i * 1.7) + 1) / 2);
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fillRect(-w/2,-h/2,w,h);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawScene(scene, localTime) {
     const cw = canvas.width, ch = canvas.height;
     ctx.fillStyle = "#05080e";
@@ -157,6 +204,7 @@
       if (localTime > sceneDuration(scene) - d) opacity = Math.min(opacity, (sceneDuration(scene) - localTime) / d);
       if (opacity < 1) { ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - opacity) + ")"; ctx.fillRect(0, 0, cw, ch); }
     }
+    drawMagicEffect(scene.effect, localTime);
     drawOverlay(scene);
   }
 
@@ -194,12 +242,13 @@
 
   function fillInspector() {
     const scene = sceneList[selected];
-    const controls = ["scene-start", "scene-end", "scene-duration", "scene-title", "scene-caption", "scene-filter", "scene-fit", "scene-transition", "split-scene", "duplicate-scene", "delete-scene", "move-up", "move-down"];
+    const controls = ["scene-start", "scene-end", "scene-duration", "scene-title", "scene-caption", "scene-filter", "scene-effect", "scene-fit", "scene-transition", "split-scene", "duplicate-scene", "delete-scene", "move-up", "move-down"];
     for (const id of controls) $(id).disabled = !scene || playing;
     if (!scene) {
       $("selected-label").textContent = "Aucun plan sélectionné";
       $("scene-start").value = ""; $("scene-end").value = ""; $("scene-duration").value = "";
       $("scene-title").value = ""; $("scene-caption").value = "";
+      $("scene-effect").value = "none";
       return;
     }
     $("selected-label").textContent = (selected + 1) + ". " + scene.name;
@@ -213,6 +262,7 @@
     $("scene-title").value = scene.title || "";
     $("scene-caption").value = scene.caption || "";
     $("scene-filter").value = scene.filter || "none";
+    $("scene-effect").value = scene.effect || "none";
     $("scene-fit").value = scene.fit || "cover";
     $("scene-transition").value = scene.transition || "cut";
   }
@@ -348,7 +398,7 @@
   }
 
   function addTitleCard() {
-    const scene = { id: uniqueId(), kind: "title", name: "Carton titre", title: "Nouveau titre", caption: "", duration: 4, color: "#152640", filter: "none", fit: "contain", transition: "fade" };
+    const scene = { id: uniqueId(), kind: "title", name: "Carton titre", title: "Nouveau titre", caption: "", duration: 4, color: "#152640", filter: "none", fit: "contain", transition: "fade", effect: "none" };
     sceneList.push(scene); selected = sceneList.length - 1; renderTimeline(); updateReadout(timeAtIndex(selected));
     say("Carton ajouté. Modifie son titre, son texte et sa durée dans le panneau de réglages.");
   }
@@ -484,7 +534,7 @@
       await waitForMedia(video, "loadedmetadata", () => { video.src = url; });
       if (!Number.isFinite(video.duration) || !video.videoWidth) throw new Error("Fichier vidéo invalide");
       const thumbnails = await captureVideoFrames(video, 0, video.duration);
-      const scene = { id: uniqueId(), kind: "video", name: file.name || "Plan IA", fileName: file.name || "plan-ia.mp4", media: video, url, thumbnails, start: 0, end: video.duration, title: "", caption: "", filter: "none", fit: "cover", transition: "cut" };
+      const scene = { id: uniqueId(), kind: "video", name: file.name || "Plan IA", fileName: file.name || "plan-ia.mp4", media: video, url, thumbnails, start: 0, end: video.duration, title: "", caption: "", filter: "none", fit: "cover", transition: "cut", effect: "none" };
       sceneList.push(scene); selected = sceneList.length - 1;
       renderTimeline(); updateReadout(timeAtIndex(selected));
       return scene;
@@ -572,6 +622,7 @@
     scene.title = $("scene-title").value.slice(0, 120);
     scene.caption = $("scene-caption").value.slice(0, 240);
     scene.filter = $("scene-filter").value;
+    scene.effect = $("scene-effect").value;
     scene.fit = $("scene-fit").value;
     scene.transition = $("scene-transition").value;
     renderTimeline();
@@ -634,7 +685,7 @@
         kind: scene.kind, name: scene.name, fileName: scene.fileName || "",
         start: scene.start, end: scene.end, duration: scene.duration,
         title: scene.title || "", caption: scene.caption || "",
-        filter: scene.filter || "none", fit: scene.fit || "cover",
+        filter: scene.filter || "none", fit: scene.fit || "cover", effect: scene.effect || "none",
         transition: scene.transition || "cut", color: scene.color || ""
       }))
     };
@@ -652,12 +703,12 @@
       let missing = 0;
       for (const item of data.scenes) {
         if (item.kind === "title") {
-          rebuilt.push({ id: uniqueId(), kind: "title", name: item.name || "Carton titre", duration: seconds(item.duration) || 4, title: item.title || "", caption: item.caption || "", filter: item.filter || "none", fit: item.fit || "cover", transition: item.transition || "cut", color: item.color || "#152640" });
+          rebuilt.push({ id: uniqueId(), kind: "title", name: item.name || "Carton titre", duration: seconds(item.duration) || 4, title: item.title || "", caption: item.caption || "", filter: item.filter || "none", fit: item.fit || "cover", effect: ["none","sparkles","glow","confetti"].includes(item.effect) ? item.effect : "none", transition: item.transition || "cut", color: item.color || "#152640" });
         } else {
           const asset = byName.get(item.fileName);
           if (!asset) { missing++; continue; }
           if (item.kind !== asset.kind) { missing++; continue; }
-          rebuilt.push({ ...asset, id: uniqueId(), name: item.name || asset.name, start: asset.kind === "video" ? Math.min(asset.media.duration, seconds(item.start)) : undefined, end: asset.kind === "video" ? Math.min(asset.media.duration, Math.max(seconds(item.start) + .1, seconds(item.end))) : undefined, duration: asset.kind !== "video" ? seconds(item.duration) || 4 : undefined, title: item.title || "", caption: item.caption || "", filter: item.filter || "none", fit: item.fit || "cover", transition: item.transition || "cut" });
+          rebuilt.push({ ...asset, id: uniqueId(), name: item.name || asset.name, start: asset.kind === "video" ? Math.min(asset.media.duration, seconds(item.start)) : undefined, end: asset.kind === "video" ? Math.min(asset.media.duration, Math.max(seconds(item.start) + .1, seconds(item.end))) : undefined, duration: asset.kind !== "video" ? seconds(item.duration) || 4 : undefined, title: item.title || "", caption: item.caption || "", filter: item.filter || "none", fit: item.fit || "cover", effect: ["none","sparkles","glow","confetti"].includes(item.effect) ? item.effect : "none", transition: item.transition || "cut" });
         }
       }
       sceneList.splice(0, sceneList.length, ...rebuilt);
@@ -872,7 +923,8 @@
   dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drop-active"));
   dropZone.addEventListener("drop", event => { event.preventDefault(); dropZone.classList.remove("drop-active"); importFiles([...event.dataTransfer.files]); });
   let aiUndoState = null;
-  const allowedFilters = new Set(["none","contrast(1.13) saturate(.92)","sepia(.18) saturate(1.12)","saturate(.78) hue-rotate(10deg)","grayscale(1) contrast(1.12)","sepia(.34) contrast(1.08) saturate(.82)"]);
+  const allowedFilters = new Set(["none","contrast(1.13) saturate(.92)","sepia(.18) saturate(1.12)","saturate(.78) hue-rotate(10deg)","grayscale(1) contrast(1.12)","sepia(.34) contrast(1.08) saturate(.82)","brightness(1.08) saturate(1.3) contrast(1.04)"]);
+  const allowedEffects = new Set(["none","sparkles","glow","confetti"]);
   function getEditorState() {
     return {
       aspect: $("output-aspect").value,
@@ -885,7 +937,7 @@
         start: scene.kind === "video" ? Number(scene.start.toFixed(2)) : null,
         end: scene.kind === "video" ? Number(scene.end.toFixed(2)) : null,
         title: scene.title || "", caption: scene.caption || "",
-        filter: scene.filter || "none", fit: scene.fit || "cover", transition: scene.transition || "cut"
+        filter: scene.filter || "none", effect: scene.effect || "none", fit: scene.fit || "cover", transition: scene.transition || "cut"
       }))
     };
   }
@@ -943,6 +995,10 @@
         if (action.filter !== undefined) {
           if (!allowedFilters.has(action.filter)) throw new Error("Filtre non disponible dans l’éditeur.");
           scene.filter = action.filter;
+        }
+        if (action.effect !== undefined) {
+          if (!allowedEffects.has(action.effect)) throw new Error("Effet magique non disponible dans l’éditeur.");
+          scene.effect = action.effect;
         }
         if (action.fit !== undefined) {
           if (!["cover","contain"].includes(action.fit)) throw new Error("Cadrage non disponible.");
