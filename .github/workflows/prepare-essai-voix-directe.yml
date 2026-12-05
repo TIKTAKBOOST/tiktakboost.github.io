@@ -1,0 +1,26 @@
+name: Préparer le fichier de voix pour l’essai séparé
+on:
+  push:
+    branches: [essai-voix-directe-20261205]
+    paths: [.github/workflows/prepare-essai-voix-directe.yml]
+permissions:
+  contents: write
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compresser la voix identique et publier uniquement sur la branche d’essai
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --retry 2 -fLSs 'https://huggingface.co/rhasspy/piper-voices/resolve/9642c3d66c983be64ac78d7c95eaa30aee17f638/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx' -o "$RUNNER_TEMP/siwis.onnx"
+          printf '%s  %s\n' 'b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef' "$RUNNER_TEMP/siwis.onnx" | sha256sum --check
+          mkdir -p essai-voix
+          gzip -n -3 -c "$RUNNER_TEMP/siwis.onnx" > essai-voix/siwis.onnx.gz
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- essai-voix/siwis.onnx.gz
+          git commit -m 'Prépare le fichier de voix identique pour la version d’essai'
+          git push origin HEAD:refs/heads/essai-voix-directe-20261205
