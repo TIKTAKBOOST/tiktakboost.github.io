@@ -20,7 +20,7 @@ self.onmessage=async ({data})=>{
  ].join("\n\n");
  const send = turns => fetch(endpoint, {
    method: "POST",
-   headers: {"Content-Type":"application/json"},
+   headers: {"Content-Type":"application/json","Authorization":"Bearer "+String(data.idToken||"")},
    body: JSON.stringify({messages:turns, style:"court", stream:true}),
    signal: AbortSignal.timeout(45000)
  });
