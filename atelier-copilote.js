@@ -31,6 +31,7 @@
       if (action.title) changes.push("titre");
       if (action.caption) changes.push("sous-titre");
       if (action.filter) changes.push("filtre");
+      if (action.effect && action.effect !== "none") changes.push("effet magique");
       if (action.fit) changes.push("cadrage");
       if (action.transition) changes.push("transition");
       return "Modifier " + (changes.join(", ") || "l’apparence") + " de « " + name + " »";
@@ -71,10 +72,10 @@
         project: {
           aspect: state.aspect, resolution: state.resolution,
           soundtrack: state.soundtrack ? {name:state.soundtrack.name.slice(0,40),volume:state.soundtrack.volume} : null,
-          clips: state.clips.map(c=>[c.id,c.name.slice(0,28),c.kind,c.duration,c.sourceDuration,c.start,c.end,!!c.title,!!c.caption,c.filter,c.fit,c.transition])
+          clips: state.clips.map(c=>[c.id,c.name.slice(0,28),c.kind,c.duration,c.sourceDuration,c.start,c.end,!!c.title,!!c.caption,c.filter,c.effect,c.fit,c.transition])
         }
       };
-      const instruction = "Tu es l’assistante de montage de Mia Universe. Réponds uniquement par un objet JSON valide, sans markdown, de la forme {\"message\":\"résumé en français\",\"actions\":[...]}. Tu peux proposer uniquement : {\"type\":\"reorder\",\"ids\":[IDs exacts de tous les clips]}, {\"type\":\"trim\",\"id\":\"ID exact\",\"start\":nombre,\"end\":nombre}, {\"type\":\"update_clip\",\"id\":\"ID exact\",\"title\":texte?,\"caption\":texte?,\"filter\":une valeur parmi none, contrast(1.13) saturate(.92), sepia(.18) saturate(1.12), saturate(.78) hue-rotate(10deg), grayscale(1) contrast(1.12), sepia(.34) contrast(1.08) saturate(.82), \"fit\":cover ou contain, \"transition\":cut ou fade}, {\"type\":\"add_title\",\"title\":texte,\"caption\":texte,\"duration\":nombre de 0.3 à 20,\"position\":beginning ou end}, {\"type\":\"set_output\",\"aspect\":landscape|portrait|square,\"resolution\":720|1080}, {\"type\":\"set_music_volume\",\"volume\":0 à 100}. Utilise uniquement les IDs du projet. N’invente jamais de clip ni de média. N’envoie pas de fichiers, n’effectue aucune génération vidéo et ne supprime aucun clip. Si une demande ne peut pas être exécutée avec ces outils ou si le projet est vide, mets actions:[] et explique-le dans message. Contexte projet/demande : " + JSON.stringify(brief);
+      const instruction = "Tu es l’assistante de montage de Mia Universe. Réponds uniquement par un objet JSON valide, sans markdown, de la forme {\"message\":\"résumé en français\",\"actions\":[...]}. Tu peux proposer uniquement : {\"type\":\"reorder\",\"ids\":[IDs exacts de tous les clips]}, {\"type\":\"trim\",\"id\":\"ID exact\",\"start\":nombre,\"end\":nombre}, {\"type\":\"update_clip\",\"id\":\"ID exact\",\"title\":texte?,\"caption\":texte?,\"filter\":une valeur parmi none, contrast(1.13) saturate(.92), sepia(.18) saturate(1.12), saturate(.78) hue-rotate(10deg), grayscale(1) contrast(1.12), sepia(.34) contrast(1.08) saturate(.82), \""effect":none|sparkles|glow|confetti, fit\":cover ou contain, \"transition\":cut ou fade}, {\"type\":\"add_title\",\"title\":texte,\"caption\":texte,\"duration\":nombre de 0.3 à 20,\"position\":beginning ou end}, {\"type\":\"set_output\",\"aspect\":landscape|portrait|square,\"resolution\":720|1080}, {\"type\":\"set_music_volume\",\"volume\":0 à 100}. Utilise uniquement les IDs du projet. N’invente jamais de clip ni de média. N’envoie pas de fichiers, n’effectue aucune génération vidéo et ne supprime aucun clip. Si une demande ne peut pas être exécutée avec ces outils ou si le projet est vide, mets actions:[] et explique-le dans message. Contexte projet/demande : " + JSON.stringify(brief);
       const response = await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:instruction}],style:"court"})});
       const data = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(data.error || data.message || "Assistant IA indisponible (HTTP " + response.status + ").");
