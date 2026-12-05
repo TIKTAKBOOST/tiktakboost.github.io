@@ -626,7 +626,7 @@ header>a:first-child:not(.brand)::before{content:"";display:inline-block;width:4
 #mia-question-list{margin:.35rem 0;padding-left:1.3rem}
 #mia-question-list li button{margin-left:.4rem;padding:.2rem .45rem}
 </style>
-<main class="mia-home">
+<main class="mia-home" inert aria-hidden="true">
 
     <div id="avatar"
          class="avatar"
@@ -1031,13 +1031,17 @@ let responseTimer, preview = null, spoken = "", streamQueue = [], voiceInterrupt
 let history = [];
 const memoryKey = "mia.conversation.v1";
 // Visiteur sans historique persistant. Anciennes donnees preservees pour migration future.
-const guestMode = !nativeVoice && !liveVoice;
+let guestMode = !nativeVoice && !liveVoice;
 function saveHistory() {
     if (guestMode) return;
+    if (!nativeVoice && !liveVoice) {
+        window.miaFirebaseMemory?.saveConversation(history).catch(() => status("Impossible d’enregistrer l’historique dans ton espace."));
+        return;
+    }
     try { localStorage.setItem(memoryKey, JSON.stringify(history)); }
     catch { status("La mémoire locale du téléphone est indisponible."); }
 }
-if (!guestMode) {
+if (nativeVoice || liveVoice) {
     try {
         const saved = JSON.parse(localStorage.getItem(memoryKey) || "[]");
         if (Array.isArray(saved)) {
@@ -1045,9 +1049,20 @@ if (!guestMode) {
             history.forEach(m => addMessage(m.role, m.content));
         }
     } catch {
-        // Historique local illisible : conserver les données existantes sans les effacer.
+        // Conserver les données locales existantes si elles sont illisibles.
     }
 }
+window.addEventListener("mia-auth-ready", async event => {
+    guestMode = !event.detail?.user;
+    if (guestMode || nativeVoice || liveVoice) return;
+    try {
+        history = await window.miaFirebaseMemory.loadConversation();
+        history.forEach(m => addMessage(m.role, m.content));
+        reportAvailability();
+    } catch {
+        status("Impossible de charger l’historique de ton espace.");
+    }
+});
 
 let recognition = null;
 let listening = false;
@@ -1394,6 +1409,7 @@ function answerQuestion(question) {
         engine.postMessage({
 
             type: "question",
+            idToken: window.miaFirebaseIdToken,
 
             messages: [
 
@@ -4639,5 +4655,6 @@ html.mia-web-first-view body:not(.mia-bubble):has(main.mia-home[data-mia-chat-re
   body>footer.site-legal-footer a{color:#c6e4ff!important;text-decoration:underline!important}
 }
 </style>
+<script type="module" src="./mia-auth-gate.js"></script>
 </body>
 </html>
