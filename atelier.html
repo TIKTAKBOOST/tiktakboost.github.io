@@ -1,105 +1,41 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101522"><title>Studio de production vidéo | Mia Universe</title>
-<style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0d1220;color:#f5f7ff}*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:linear-gradient(150deg,#141c32,#0d1220 55%)}header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px clamp(16px,4vw,36px);border-bottom:1px solid #35435d}a{color:#9fe6ff}header a{font-weight:700;text-decoration:none}nav{display:flex;flex-wrap:wrap;gap:16px}main{max-width:1180px;margin:auto;padding:22px 14px 120px}h1{font-size:clamp(1.7rem,5vw,3rem);margin:0 0 10px}p{line-height:1.55;color:#cbd6e8}.panel{background:#171f32;border:1px solid #3b4b65;border-radius:18px;padding:clamp(15px,3vw,24px);margin:14px 0}.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.primary{display:inline-block;background:#b8f46e;color:#132017;font-weight:800;border-radius:12px;padding:14px 18px;text-decoration:none;border:0}.secondary{display:inline-block;border:1px solid #86b9d1;border-radius:12px;padding:13px 17px;text-decoration:none}.hint{font-size:.92rem}textarea{width:100%;min-height:100px;border-radius:12px;background:#0e1728;border:1px solid #455b79;color:white;padding:13px;font:inherit;resize:vertical}button{background:#263b53;border:1px solid #66809c;border-radius:10px;padding:12px 15px;color:white;font:inherit;cursor:pointer}
-</style><meta name="description" content="Monte tes vidéos avec Mia, prépare les retouches et télécharge le film final.">
-<link rel="canonical" href="https://miauniverse.github.io/atelier.html">
-<meta property="og:title" content="Studio de production vidéo | Mia Universe">
-<meta property="og:description" content="Monte tes vidéos avec Mia, prépare les retouches et télécharge le film final.">
-<meta property="og:image" content="https://miauniverse.github.io/mia-site-logo.webp">
-<link rel="stylesheet" href="mia-neon-ui.css?v=20261203">
-<link rel="stylesheet" href="atelier-montage.css?v=20261204-timeline2">
-</head><body>
-<header><a href="index.html">Mia Universe</a><nav aria-label="Navigation"><a href="index.html">Accueil</a><a href="atelier.html" aria-current="page">Studio vidéo</a><a href="#montage">Éditeur</a><a href="conditions.html">Conditions</a><a href="confidentialite.html">Confidentialité</a></nav></header>
-<main class="production-studio"><h1>Studio de production vidéo</h1><p class="studio-intro">Importe tes vidéos, assemble ton film avec Mia, puis exporte-le. Les retouches et l’assemblage restent sur ton appareil.</p><nav class="studio-flow" aria-label="Étapes de production"><a href="#creation"><span>01</span><strong>Génération suspendue</strong><small>Formation privée de Mia</small></a><a href="#montage"><span>02</span><strong>Monter avec Mia</strong><small>Import, assemblage, retouches</small></a><a href="#export-final"><span>03</span><strong>Exporter le film</strong><small>Téléchargement final</small></a></nav>
-<section id="creation" class="panel production-step"><p class="step-kicker">ÉTAPE 01 · FORMATION PRIVÉE</p><h2>Génération vidéo suspendue</h2><p class="step-description">La génération de clips est réservée à la formation privée de Mia. Les visiteurs peuvent toujours importer leurs propres médias dans l’éditeur ci-dessous.</p><p id="status" role="status" aria-live="polite">Aucune génération vidéo disponible pour les visiteurs.</p><button class="primary" type="button" id="generate" disabled>Génération suspendue</button><div id="result" class="panel" hidden><h2>Aperçu de ta vidéo</h2><video id="video" controls playsinline preload="metadata" style="width:100%;max-height:68dvh;border-radius:12px;background:black"></video><p><button id="download" class="primary" type="button" disabled>Télécharger la vidéo MP4</button></p><p id="result-info" class="hint"></p><p><button id="send-to-editor" class="secondary" type="button" disabled>Ajouter ce plan au montage</button></p></div></section>
-<p class="hint provider-limit"><strong>Formation privée :</strong> la génération de clips est temporairement réservée à l’entraînement de Mia. Les demandes des visiteurs ne sont pas envoyées au moteur vidéo.</p>
-<section id="montage" class="panel production-step" aria-labelledby="montage-title"><p class="step-kicker">ÉTAPE 02 · MONTAGE ASSISTÉ</p>
-  <div class="montage-head"><div><h2 id="montage-title">Éditeur vidéo</h2><p>Importe tes clips, assemble-les sur la piste, règle les coupes, ajoute titres, musique et effets. Demande à Mia de préparer des retouches puis applique-les au projet.</p></div></div>
-  <div class="montage-toolbar" role="toolbar" aria-label="Outils du montage">
-    <button id="import-media" class="montage-primary" type="button">Importer vidéos et images</button>
-    <button id="import-music" type="button">Ajouter une musique</button>
-    <button id="add-title-card" type="button">Ajouter un carton titre</button>
-    <button id="save-project" type="button">Enregistrer le projet</button>
-    <button id="load-project" type="button" onclick="document.getElementById('project-file').click()">Ouvrir un projet</button>
-    <button id="clear-scenes" type="button" disabled>Vider la piste</button>
-  </div>
-  <input id="media-files" class="visually-hidden" type="file" accept="video/*,image/*,audio/*" multiple aria-label="Choisir des vidéos, images ou sons">
-  <input id="music-file" class="visually-hidden" type="file" accept="audio/*" aria-label="Choisir une piste musicale">
-  <input id="project-file" class="visually-hidden" type="file" accept="application/json,.json" aria-label="Choisir un fichier de projet Mia">
-  <p id="montage-status" class="montage-status" role="status" aria-live="polite">Importe tes fichiers vidéo, images ou sons pour commencer.</p>
-  <div class="montage-grid"><section class="montage-panel" aria-label="Aperçu du film">
-      <div class="preview-wrap"><canvas id="montage-canvas" width="1280" height="720" aria-label="Aperçu du montage"></canvas><div id="preview-empty" class="preview-empty" hidden></div></div>
-      <div class="transport">
-        <button id="preview-play" type="button" disabled>Lire</button>
-        <button id="preview-stop" type="button" disabled>Arrêter</button>
-        <input id="playhead" type="range" min="0" max="0.1" step="0.05" value="0" aria-label="Position dans le montage">
-        <span id="time-readout" class="time-readout">00:00.0 / 00:00.0</span>
-      </div>
-      <div class="settings-grid" style="margin-top:16px">
-        <label>Format
-          <select id="output-aspect"><option value="landscape">Paysage · 16:9</option><option value="portrait">Portrait · 9:16</option><option value="square">Carré · 1:1</option></select>
-        </label>
-        <label>Résolution d’export
-          <select id="output-resolution"><option value="720">720p · conseillé sur mobile</option><option value="1080">1080p · plus lourd</option></select>
-        </label>
-      </div>
-    </section></div>
-  <div class="media-bin-wrap"><div class="timeline-head"><h3>Médias importés</h3><span class="small-note">Sources du projet</span></div><div id="media-bin" class="media-bin" aria-label="Médias importés"></div></div>
-  <div class="timeline-head"><h3>Timeline de montage</h3><span id="scene-count" class="small-note">0 plan · 00:00.0</span></div>
-  <div class="timeline-controls"><label for="timeline-zoom">Zoom timeline</label><input id="timeline-zoom" type="range" min="10" max="96" step="2" value="44" aria-label="Zoom de la timeline"><span id="timeline-scale-readout">44 px/s</span><button id="timeline-split" type="button" disabled>Couper au curseur</button></div>
-  <div id="timeline-viewport" class="timeline-viewport" aria-label="Timeline image et son">
-    <div id="timeline-track" class="timeline-track" aria-label="Plans dans l’ordre du montage">
-      <div id="timeline-ruler" class="timeline-ruler"></div><div id="timeline-playhead" class="timeline-playhead" aria-hidden="true"></div>
-      <div class="timeline-lanes">
-        <div class="timeline-lane"><div class="track-label">VIDÉO · V1</div><div id="video-track" class="timeline-content video-track"></div></div>
-        <div class="timeline-lane audio-lane"><div class="track-label">MUSIQUE · A1</div><div id="audio-track" class="timeline-content audio-track"></div></div>
-      </div>
-    </div>
-  </div>
-  <div class="music-row"><strong>Piste musicale</strong><span id="music-name" class="music-name">Aucune piste audio importée</span><label for="music-volume">Volume <span id="music-volume-value">60%</span></label><input id="music-volume" type="range" min="0" max="100" value="60" disabled><button id="remove-music" type="button" disabled>Retirer la musique</button></div>
-  <section class="montage-panel" aria-label="Réglages du plan sélectionné">
-      <h3 id="selected-label">Aucun plan sélectionné</h3>
-      <p class="small-note">Sélectionne un plan dans la piste pour modifier ses points de coupe, son texte ou son apparence.</p>
-      <div class="settings-grid">
-        <label>Entrée source (s)<input id="scene-start" type="number" min="0" step="0.05" disabled></label>
-        <label>Sortie source (s)<input id="scene-end" type="number" min="0" step="0.05" disabled></label>
-        <label>Durée image/carton (s)<input id="scene-duration" type="number" min="0.2" max="600" step="0.1" disabled></label>
-        <label>Couleur et ambiance
-          <select id="scene-filter" disabled><option value="none">Original</option><option value="contrast(1.13) saturate(.92)">Cinéma contrasté</option><option value="sepia(.18) saturate(1.12)">Chaud</option><option value="saturate(.78) hue-rotate(10deg)">Froid</option><option value="grayscale(1) contrast(1.12)">Noir et blanc</option><option value="sepia(.34) contrast(1.08) saturate(.82)">Vintage</option><option value="brightness(1.08) saturate(1.3) contrast(1.04)">Éclat cinématique</option></select>
-        </label>
-        <label>Effet magique
-          <select id="scene-effect" disabled><option value="none">Aucun</option><option value="sparkles">Poussière d’étoiles</option><option value="glow">Halo lumineux</option><option value="confetti">Confettis animés</option></select>
-        </label>
-        <label>Cadrage
-          <select id="scene-fit" disabled><option value="cover">Remplir le cadre</option><option value="contain">Tout afficher</option></select>
-        </label>
-        <label>Transition
-          <select id="scene-transition" disabled><option value="cut">Coupe franche</option><option value="fade">Fondu au noir</option></select>
-        </label>
-        <label class="wide">Titre à l’écran<input id="scene-title" type="text" maxlength="120" placeholder="Titre facultatif" disabled></label>
-        <label class="wide">Sous-titre / dialogue<textarea id="scene-caption" maxlength="240" placeholder="Texte facultatif" disabled></textarea></label>
-      </div>
-      <div class="clip-actions">
-        <button id="split-scene" type="button" disabled>Couper au curseur</button>
-        <button id="duplicate-scene" type="button" disabled>Dupliquer</button>
-        <button id="move-up" type="button" disabled>Monter</button>
-        <button id="move-down" type="button" disabled>Descendre</button>
-        <button id="delete-scene" type="button" disabled>Retirer</button>
-      </div>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101522">
+  <title>Studio vidéo | Mia Universe</title>
+  <meta name="description" content="Prototype vidéo de Mia Universe indisponible pour le moment.">
+  <link rel="canonical" href="https://miauniverse.github.io/atelier.html">
+  <meta property="og:title" content="Studio vidéo | Mia Universe">
+  <meta property="og:description" content="Prototype indisponible pour le moment.">
+  <meta property="og:image" content="https://miauniverse.github.io/mia-site-logo.webp">
+  <link rel="stylesheet" href="mia-neon-ui.css?v=20261203">
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0d1220;color:#f5f7ff}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% 20%,#1d2b45 0%,#101522 48%,#0b101b 100%)}
+    header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px clamp(16px,4vw,36px);border-bottom:1px solid #35435d}
+    a{color:#9fe6ff}
+    header a{font-weight:700;text-decoration:none}
+    main{min-height:calc(100dvh - 70px);display:grid;place-items:center;padding:24px}
+    .notice{width:min(100%,720px);padding:clamp(24px,6vw,48px);text-align:center;background:rgba(23,31,50,.94);border:1px solid #435574;border-radius:22px;box-shadow:0 24px 80px #05091488}
+    .eyebrow{margin:0 0 12px;color:#a6e8ff;font-size:.8rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+    h1{margin:0;font-size:clamp(1.8rem,6vw,3rem);line-height:1.12}
+    .message{margin:18px auto 26px;max-width:52ch;color:#d2dbee;font-size:1.05rem;line-height:1.6}
+    .home{display:inline-block;padding:12px 18px;border:1px solid #8cc9e5;border-radius:12px;color:#e8f8ff;text-decoration:none;font-weight:700}
+    .home:focus-visible{outline:3px solid #b8f46e;outline-offset:3px}
+  </style>
+</head>
+<body>
+  <header><a href="index.html">Mia Universe</a></header>
+  <main>
+    <section class="notice" role="status" aria-live="polite">
+      <p class="eyebrow">Atelier vidéo</p>
+      <h1>Prototype indisponible pour le moment</h1>
+      <p class="message">La création et le montage vidéo ne sont pas accessibles pour le moment. Le site Mia Universe reste disponible.</p>
+      <a class="home" href="index.html">Retour à l’accueil</a>
     </section>
-    <section class="montage-panel mia-copilot" aria-labelledby="copilot-title"><div class="copilot-heading"><div><p class="step-kicker">ASSISTANT DE MONTAGE</p><h3 id="copilot-title">Demander une retouche à Mia</h3><p class="small-note">Mia reçoit ta consigne, les noms et réglages des plans, mais ne regarde pas encore leurs images. Donne des noms de fichiers descriptifs pour l’aider à les ordonner. Les vidéos restent dans ton navigateur.</p></div><span class="copilot-badge">Mia · IA</span></div><form id="editor-ai-form"><label for="editor-ai-prompt">Que veux-tu modifier ?</label><textarea id="editor-ai-prompt" maxlength="1200" required placeholder="Exemple : assemble les clips dans l’ordre d’une histoire, donne un rendu cinéma et ajoute un carton titre au début."></textarea><div class="copilot-actions"><button id="editor-ai-submit" class="montage-primary" type="submit">Préparer les retouches</button><button id="editor-ai-undo" type="button" disabled>Annuler la dernière intervention</button></div></form><p id="editor-ai-status" class="montage-status" role="status" aria-live="polite">Mia peut réordonner les clips, régler les coupes, titres, sous-titres, filtres, transitions et format.</p><div id="editor-ai-plan" class="ai-plan" hidden><h4>Retouches proposées</h4><p id="editor-ai-message"></p><ol id="editor-ai-actions"></ol><div class="copilot-actions"><button id="editor-ai-apply" class="montage-primary" type="button">Appliquer au montage</button><button id="editor-ai-cancel" type="button">Garder le montage actuel</button></div></div></section>
-  
-  <div id="export-final" class="montage-panel export-panel">
-    <p class="step-kicker">ÉTAPE 03 · LIVRAISON</p><h3>Télécharger le film final</h3><p class="small-note">Choisis le format et la résolution dans les réglages de l’éditeur, puis lance l’export. Le navigateur propose MP4 ou WebM selon les formats disponibles sur l’appareil.</p>
-    <p class="small-note">Les médias importés restent dans ton navigateur. Le fichier projet conserve le découpage et les réglages, pas les vidéos : réimporte les fichiers sources avant de rouvrir le projet.</p>
-    <div class="montage-toolbar"><button id="export-video" class="montage-primary" type="button" disabled>Exporter le film</button></div>
-    <div class="export-progress" id="export-progress" aria-hidden="true"><span></span></div>
-    <video id="result-video" controls playsinline hidden style="width:100%;max-height:60vh;margin-top:12px;border-radius:12px;background:#05080e"></video>
-    <a id="result-link" class="secondary" hidden>Télécharger l’export</a>
-  </div>
-  <div class="privacy-callout"><strong>Traitement et confidentialité :</strong> l’import, le montage, l’aperçu et l’export restent sur ton appareil. Pour préparer des retouches, Mia reçoit ta consigne et les noms et réglages des plans, pas les fichiers vidéo. La génération vidéo est suspendue pour les visiteurs pendant la formation privée.</div>
-</section>
-</main>
-
-<!-- Génération vidéo désactivée : aucun SDK ni moteur externe n'est chargé depuis l'atelier. --><script src="atelier-montage.js?v=20261205-magic1"></script><script src="atelier-copilote.js"></script></body></html>
+  </main>
+</body>
+</html>
